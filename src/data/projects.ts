@@ -509,3 +509,63 @@ export const HACKATHON = {
   project: 'spatialAuth',
 };
 
+
+/** Internship areas for the crisp view, in order of how much finished work backs each one. */
+export interface AreaProof {
+  name: string;
+  href: string;
+  proof: string;
+}
+export interface InternArea {
+  id: string;
+  title: string;
+  color: string;
+  /** "Ready" when finished work backs it; "Heading there" when it is where I am going next. */
+  status: 'Ready' | 'Heading there';
+  why: string;
+  proofs: AreaProof[];
+}
+
+export const EMAIL = 'sudarsan2507@gmail.com';
+
+export const INTERN_AREAS: InternArea[] = [
+  {
+    id: 'eval', title: 'AI safety & LLM evaluation', color: '#22d3ee', status: 'Ready',
+    why: 'I write the hypothesis down before the run, and I report the results that did not improve.',
+    proofs: [
+      { name: 'Glass Armor', href: gh('GLASS-ARMOR'), proof: 'Tests missed all 71 planted flaws; my security gate’s feedback repaired 10 of 31 insecure migrations' },
+      { name: 'DemoSearch', href: gh('DemoSearch'), proof: 'A failure with a reason gives 2.5 to 3.3× the repairs of a blind retry' },
+      { name: 'GradeRAG', href: gh('GradeRAG'), proof: '+29.5 points exact match; 5 of 6 model and dataset pairs improved' },
+    ],
+  },
+  {
+    id: 'agents', title: 'Agent security & guardrails', color: '#a78bfa', status: 'Ready',
+    why: 'Three working systems on one problem: limiting the damage once a prompt injection lands.',
+    proofs: [
+      { name: 'Choketap', href: gh('ChokeTap'), proof: 'Checks every tool call for policy, taint and intent; blocks an out-of-scope call in 0.06 ms' },
+      { name: 'SentinelMind', href: gh('Sentinel_Mind'), proof: 'A second AI that watches an agent live and flags four kinds of failure' },
+      { name: 'Engram', href: gh('Engram'), proof: 'Screens synced agent memories; stopped 6 of 6 poisoning attacks in its demo' },
+      { name: 'Aegis AI', href: gh('Aegis'), proof: 'ET AI Hackathon finalist; I owned the Fraud Shield module' },
+    ],
+  },
+  {
+    id: 'security', title: 'Cybersecurity', color: '#f472b6', status: 'Heading there',
+    why: 'Where I am going next. The security work I have finished so far:',
+    proofs: [
+      { name: 'Glass Armor', href: gh('GLASS-ARMOR'), proof: 'Post-quantum migrations (ML-KEM, ML-DSA) checked with Semgrep rules, dataflow and live probes' },
+      { name: 'Engram', href: gh('Engram'), proof: 'Checks where each synced memory came from before an agent can ever search it' },
+      { name: 'WebMCP Forge', href: gh('CockPit'), proof: 'Scans agent tools for hidden instructions, data leaks and false read-only claims' },
+      { name: 'Aegis AI', href: gh('Aegis'), proof: 'Scam-call classifier and counterfeit serial-number check' },
+    ],
+  },
+  {
+    id: 'data', title: 'Data governance', color: '#fbbf24', status: 'Heading there',
+    why: 'Where I am going next. Data I have handled so others can trust it:',
+    proofs: [
+      { name: 'ISIC 2019 dataset', href: 'https://www.kaggle.com/datasets/sudarsan007r/isic-2019-preprocessed-leakage-free-split', proof: 'Split by lesion so nothing leaks between train and test; published with a DOI' },
+      { name: 'IXI brain MRI dataset', href: 'https://www.kaggle.com/datasets/sudarsan007r/ixi-t1-brain-mri-preprocessed-brain-age', proof: 'Source, licence, preprocessing and what was left out, all documented' },
+      { name: 'iAudit', href: gh('iAudit'), proof: 'Traced brain-age bias to one scanner site, not the model' },
+      { name: 'SafeSignal', href: gh('Safe-Signal'), proof: 'Distress detection that never uploads anything from the phone' },
+    ],
+  },
+];

@@ -6,8 +6,10 @@ import * as THREE from 'three';
 /*
  * The crisp view's 3D: one cloud of particles that changes shape as you scroll.
  * Each section of the page has a shape, in order:
- *   globe (who I am) → failure loop (GradeRAG internship) → double helix (achievements)
- *   → energy bands (IEEE paper) → 80/10/10 split (Kaggle dataset) → galaxy (projects).
+ *   globe (highlights) → shield with a keyhole (internship areas: safety and security)
+ *   → failure loop (GradeRAG internship) → double helix (hackathons) → energy bands (IEEE paper)
+ *   → 80/10/10 split (Kaggle datasets) → galaxy (projects).
+ * Pointing at an internship area or a project tints the cloud with that area's colour.
  * It sits behind the profile column on wide screens, and dims behind the text on phones.
  */
 
@@ -23,6 +25,8 @@ const vert = /* glsl */ `
   uniform float uSize;
   uniform float uPixel;
   uniform float uFade;
+  uniform vec3 uTint;
+  uniform float uTintAmt;
   varying vec3 vColor;
   varying float vFade;
   void main() {
@@ -35,10 +39,13 @@ const vert = /* glsl */ `
     float flight = sin(m * 3.14159);
     p += flight * 0.6 * vec3(sin(aRand * 50.0 + uTime), cos(aRand * 37.0 + uTime), sin(aRand * 23.0));
     p += 0.035 * vec3(sin(uTime * 1.3 + aRand * 60.0), cos(uTime * 1.1 + aRand * 40.0), 0.0);
+    // when tinted, the cloud breathes out a little
+    p *= 1.0 + uTintAmt * 0.05 * (0.6 + 0.4 * sin(uTime * 2.4 + aRand * 6.0));
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
     gl_PointSize = uSize * uPixel * (0.6 + aRand * 0.8) / max(0.1, -mv.z);
-    vColor = aColor;
+    float lum = dot(aColor, vec3(0.299, 0.587, 0.114));
+    vColor = mix(aColor, uTint * (0.35 + lum * 1.4), uTintAmt);
   }
 `;
 
@@ -74,6 +81,31 @@ function shapes() {
     const th = golden * i;
     const rad = 2.2 + (R() - 0.5) * 0.06;
     return [Math.cos(th) * r * rad, y * rad, Math.sin(th) * r * rad];
+  });
+  // a heater shield with a keyhole: safety and security
+  const half = (y: number) => (y >= -0.1 ? 1.55 : 1.55 * Math.sqrt(Math.max(0, 1 - Math.pow((y + 0.1) / 2.0, 2))));
+  const shield = make((i) => {
+    const k = i % 10;
+    if (k < 5) {
+      // the rim: two walls and the top edge
+      const t = R();
+      if (k === 0) { const x = (t - 0.5) * 3.1; return [x, 1.65 + 0.12 * Math.cos(x * 1.1) + (R() - 0.5) * 0.05, (R() - 0.5) * 0.3]; }
+      const y = 1.65 - t * 3.75;
+      const side = k % 2 ? 1 : -1;
+      return [side * half(y) + (R() - 0.5) * 0.06, y, (R() - 0.5) * 0.3];
+    }
+    if (k < 8) {
+      // a domed face, sparser than the rim
+      let x = 0, y = 0;
+      for (let n = 0; n < 8; n++) { y = 1.6 - R() * 3.6; x = (R() * 2 - 1) * half(y); if (Math.abs(x) < half(y)) break; }
+      const r2 = (x * x) / 2.4 + ((y - 0.1) * (y - 0.1)) / 4;
+      return [x, y, 0.45 * (1 - Math.min(1, r2)) + (R() - 0.5) * 0.04];
+    }
+    // the keyhole, standing proud of the face
+    if (R() < 0.55) { const a = R() * Math.PI * 2; const r = 0.34 + (R() - 0.5) * 0.05; return [Math.cos(a) * r, 0.45 + Math.sin(a) * r, 0.55]; }
+    const y = 0.15 - R() * 0.85;
+    const w = 0.12 + (0.15 - y) * 0.12;
+    return [(R() < 0.5 ? -1 : 1) * w + (R() - 0.5) * 0.03, y, 0.55];
   });
   const knot = make(() => {
     const t = R() * Math.PI * 2;
@@ -117,7 +149,7 @@ function shapes() {
     const s = 0.15 + r * 0.08;
     return [Math.cos(ang) * r + (R() - 0.5) * s, (R() - 0.5) * 0.25, Math.sin(ang) * r + (R() - 0.5) * s];
   });
-  return [globe, knot, helix, bands, split, galaxy];
+  return [globe, shield, knot, helix, bands, split, galaxy];
 }
 
 /** Reads how far the page has scrolled through the sections marked with data-shape. */
@@ -159,11 +191,21 @@ function Cloud() {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { uFade: { value: 0 }, uMix: { value: 0 }, uTime: { value: 0 }, uSize: { value: 22 }, uPixel: { value: Math.min(window.devicePixelRatio, 1.75) } },
+      uniforms: { uTint: { value: new THREE.Color('#22d3ee') }, uTintAmt: { value: 0 }, uFade: { value: 0 }, uMix: { value: 0 }, uTime: { value: 0 }, uSize: { value: 22 }, uPixel: { value: Math.min(window.devicePixelRatio, 1.75) } },
     });
     return { geom: g, mat: m };
   }, [all]);
 
+  const want = useRef<{ color: THREE.Color; amt: number }>({ color: new THREE.Color('#22d3ee'), amt: 0 });
+  useEffect(() => {
+    const on = (e: Event) => {
+      const c = (e as CustomEvent<string | null>).detail;
+      if (c) want.current.color.set(c);
+      want.current.amt = c ? 0.62 : 0;
+    };
+    window.addEventListener('cx-tint', on);
+    return () => window.removeEventListener('cx-tint', on);
+  }, []);
   const seg = useRef(-1);
   const smooth = useRef(0);
   const group = useRef<THREE.Group>(null);
@@ -186,6 +228,9 @@ function Cloud() {
     const fadeTarget = 1;
     mat.uniforms.uFade.value += (fadeTarget - mat.uniforms.uFade.value) * 0.12;
     mat.uniforms.uTime.value = state.clock.getElapsedTime();
+    const k = 1 - Math.exp(-Math.min(dt, 0.05) * 5);
+    (mat.uniforms.uTint.value as THREE.Color).lerp(want.current.color, k);
+    mat.uniforms.uTintAmt.value += (want.current.amt - mat.uniforms.uTintAmt.value) * k;
     if (group.current) {
       const t = state.clock.getElapsedTime();
       group.current.rotation.y = t * 0.12 + state.pointer.x * 0.3;
