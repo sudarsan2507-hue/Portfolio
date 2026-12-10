@@ -4,7 +4,9 @@ import type { ViewMode } from './gate/Gate';
 import { STATIONS } from './three/store';
 
 const Gate = lazy(() => import('./gate/Gate'));
-const DetailedView = lazy(() => import('./App'));
+const loadDetailed = () => import('./App');
+const DetailedView = lazy(loadDetailed);
+const TunnelOverlay = lazy(() => import('./crisp/QuantumTunnel').then((m) => ({ default: m.TunnelOverlay })));
 const CrispView = lazy(() => import('./crisp/CrispView'));
 
 type Mode = 'gate' | ViewMode;
@@ -29,9 +31,16 @@ export default function Root() {
   const [warp, setWarp] = useState<{ to: ViewMode; fading: boolean } | null>(null);
   const warpRef = useRef(warp);
   warpRef.current = warp;
+  // the quantum tunnel from the crisp view into the 3D site: where it opens on screen
+  const [tunnel, setTunnel] = useState<{ x: number; y: number } | null>(null);
 
   const go = useCallback(
-    (to: Mode) => {
+    (to: Mode, from?: { x: number; y: number }) => {
+      if (to === 'detailed' && from && !reduced) {
+        void loadDetailed(); // start loading the 3D site while the tunnel plays
+        setTunnel(from);
+        return;
+      }
       if (to === 'gate') {
         setMode('gate');
         setHash('gate');
@@ -75,8 +84,22 @@ export default function Root() {
     <>
       <Suspense fallback={<div className="boot" />}>
         {mode === 'detailed' && <DetailedView onSwitch={(m) => go(m)} />}
-        {mode === 'crisp' && <CrispView onSwitch={(m) => go(m)} />}
+        {mode === 'crisp' && <CrispView onSwitch={(m, from) => go(m, from)} />}
       </Suspense>
+      {tunnel && (
+        <Suspense fallback={null}>
+          <TunnelOverlay
+            x={tunnel.x}
+            y={tunnel.y}
+            onPeak={() => {
+              setMode('detailed');
+              setHash('detailed');
+              window.scrollTo(0, 0);
+            }}
+            onDone={() => setTunnel(null)}
+          />
+        </Suspense>
+      )}
       {showGate && (
         <Suspense fallback={<div className="boot" />}>
           <Gate

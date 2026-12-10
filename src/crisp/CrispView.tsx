@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { ArrowLeft, ArrowUpRight, Award, BookOpen, ChevronDown, Database, Github, Globe, Linkedin, Mail, Plus, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, ChevronDown, Database, Github, Globe, Linkedin, Mail, Plus, Trophy } from 'lucide-react';
+import { TunnelPreview } from './QuantumTunnel';
 import { DATASET, DATASET2, domainById, EMAIL, HACKATHON, INTERN_AREAS, LINKS, PEOPLE, PROJECTS, PUBLICATION, type Project } from '../data/projects';
 
 /*
@@ -106,9 +107,9 @@ function Count({ to, decimals = 0, prefix = '', suffix = '' }: { to: number; dec
 }
 
 /** Three rings turning in 3D: the way into the detailed view. */
-function Portal({ small }: { small?: boolean }) {
+function Portal() {
   return (
-    <span className={`cx-portal-rings ${small ? 'small' : ''}`} aria-hidden>
+    <span className="cx-portal-rings small" aria-hidden>
       <i /><i /><i /><b />
     </span>
   );
@@ -272,9 +273,39 @@ function Projects() {
   );
 }
 
+/* ---------------- the way into the 3D site ---------------- */
+
+type Switch = (m: 'detailed' | 'gate', from?: { x: number; y: number }) => void;
+/** The middle of an element on screen: where the tunnel opens. */
+const centre = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
+
+function Gateway({ onSwitch }: { onSwitch: Switch }) {
+  const [hover, setHover] = useState(false);
+  const view = useRef<HTMLSpanElement>(null);
+  return (
+    <button className="cx-gate" onClick={() => onSwitch('detailed', view.current ? centre(view.current) : undefined)}
+      onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}>
+      <span ref={view} className="cx-gate-view">
+        <TunnelPreview hover={hover} />
+        <span className="cx-gate-scan" aria-hidden />
+        <span className="cx-gate-tag cx-mono" aria-hidden>ψ · tunnel open</span>
+      </span>
+      <span className="cx-gate-copy">
+        <span className="cx-mono cx-gate-kicker">That was the one-minute version</span>
+        <b>Tunnel into the full 3D tour</b>
+        <small>All {PROJECTS.length} projects, with a 3D scene for every chapter.</small>
+        <span className="cx-gate-go">Enter <ArrowRight className="h-4 w-4" aria-hidden /></span>
+      </span>
+    </button>
+  );
+}
+
 /* ---------------- page ---------------- */
 
-export default function CrispView({ onSwitch }: { onSwitch: (m: 'detailed' | 'gate') => void }) {
+export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
   const [sup, mentor] = PEOPLE;
   const bar = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -308,8 +339,8 @@ export default function CrispView({ onSwitch }: { onSwitch: (m: 'detailed' | 'ga
           <CrispWorld />
         </Suspense>
 
-        <button className={`cx-portal ${scrolled ? 'show' : ''}`} onClick={() => onSwitch('detailed')} aria-label="Open the full 3D view">
-          <Portal small />
+        <button className={`cx-portal ${scrolled ? 'show' : ''}`} onClick={(e) => onSwitch('detailed', centre(e.currentTarget.querySelector('.cx-portal-rings') ?? e.currentTarget))} aria-label="Open the full 3D view">
+          <Portal />
           <span><b>Full 3D view</b>all {PROJECTS.length} projects</span>
         </button>
 
@@ -411,15 +442,7 @@ export default function CrispView({ onSwitch }: { onSwitch: (m: 'detailed' | 'ga
               <Projects />
             </div>
 
-            <button className="cx-full-cta" onClick={() => onSwitch('detailed')}>
-              <Portal />
-              <span className="cx-cta-copy">
-                <span className="cx-mono">That was the one-minute version</span>
-                <b>Step through the portal for the full 3D tour</b>
-                <small>All {PROJECTS.length} projects, a 3D scene for every chapter</small>
-              </span>
-              <ArrowUpRight className="h-6 w-6" />
-            </button>
+            <Gateway onSwitch={onSwitch} />
 
             <footer className="cx-foot cx-mono cx-dim">
               <span>© 2026 Sudarsan Ravichandran</span>
