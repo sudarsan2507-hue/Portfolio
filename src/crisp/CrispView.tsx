@@ -1,18 +1,17 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, ChevronDown, Database, Github, Globe, Linkedin, Mail, Plus, Trophy } from 'lucide-react';
 import { TunnelPreview } from './QuantumTunnel';
+import { Figure, FIGURES } from './Figures';
 import { DATASET, DATASET2, domainById, EMAIL, HACKATHON, INTERN_AREAS, LINKS, PEOPLE, PROJECTS, PUBLICATION, type Project } from '../data/projects';
 
 /*
  * The crisp view: a one-minute read. A sticky profile column on the left, and on the right:
  * proof tiles, what I want to do next (internship areas that open to their repos), research,
- * datasets in one tabbed card, and six projects that open in place. A particle cloud behind the
- * profile changes shape with each section and takes the colour of the area you point at.
+ * datasets in one tabbed card, and six projects that open in place. Beside them, the profile
+ * column shows one small technical figure per section: how that piece of the work behaves.
  */
 
-const CrispWorld = lazy(() => import('./CrispWorld'));
-const HoloPortrait = lazy(() => import('../components/HoloPortrait'));
 const img = (file: string) => `${import.meta.env.BASE_URL}work/${file}`;
 const TOP = ['glass-armor', 'choketap', 'graderag', 'aegis', 'spatialauth', 'hydrofuse'];
 const top = TOP.map((s) => PROJECTS.find((p) => p.slug === s)!).filter(Boolean);
@@ -42,8 +41,6 @@ const SECTIONS = [
   { id: 'cx-projects', label: 'Projects' },
 ];
 
-/** Tells the 3D cloud which colour to take on, or null to let it go back. */
-const tint = (color: string | null) => window.dispatchEvent(new CustomEvent('cx-tint', { detail: color }));
 
 /** Fades in once, the first time it scrolls into view. Never moves after that. */
 function Reveal({ children, className = '', as: Tag = 'div', delay = 0, shape, id, style }: { children: ReactNode; className?: string; as?: 'div' | 'article' | 'section'; delay?: number; shape?: boolean; id?: string; style?: React.CSSProperties }) {
@@ -125,9 +122,9 @@ function Areas() {
         const on = open === a.id;
         return (
           <li key={a.id} className={on ? 'on' : ''} style={{ ['--c' as string]: a.color }}
-            onPointerEnter={() => tint(a.color)} onPointerLeave={() => tint(null)}>
+           >
             <button className="cx-area-head" aria-expanded={on} aria-controls={`area-${a.id}`} onClick={() => setOpen(on ? null : a.id)}
-              onFocus={() => tint(a.color)} onBlur={() => tint(null)}>
+             >
               <span className="cx-area-n">{String(i + 1).padStart(2, '0')}</span>
               <span className="cx-area-title">{a.title}</span>
               <span className={`cx-area-status ${a.status === 'Ready' ? 'ready' : ''}`}>{a.status}</span>
@@ -221,7 +218,7 @@ function ProjectCard({ p, open, onToggle, delay }: { p: Project; open: boolean; 
   const m = p.metrics?.[0];
   return (
     <motion.article layout transition={{ layout: { duration: 0.5, ease: EASE } }} className={`cx-proj ${open ? 'open' : ''}`} style={{ ['--c' as string]: d.color }}
-      onPointerEnter={() => tint(d.color)} onPointerLeave={() => tint(null)}>
+     >
       <Reveal className="cx-proj-inner" delay={delay}>
         {p.image && (
           <motion.a layout="position" href={p.repo} target="_blank" rel="noreferrer" className="cx-proj-img" aria-label={`${p.name} on GitHub`}>
@@ -318,16 +315,13 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
       let now = 0;
       SECTIONS.forEach((sec, i) => {
         const el = document.getElementById(sec.id);
-        if (el && el.getBoundingClientRect().top < window.innerHeight * 0.45) now = i;
+        if (el && el.getBoundingClientRect().top < window.innerHeight * 0.3) now = i;
       });
       setActive(now);
     };
     on();
     window.addEventListener('scroll', on, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', on);
-      tint(null);
-    };
+    return () => window.removeEventListener('scroll', on);
   }, []);
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -335,9 +329,6 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
     <MotionConfig reducedMotion="user">
       <div className="crisp">
         <div ref={bar} className="cx-progress" aria-hidden />
-        <Suspense fallback={null}>
-          <CrispWorld />
-        </Suspense>
 
         <button className={`cx-portal ${scrolled ? 'show' : ''}`} onClick={(e) => onSwitch('detailed', centre(e.currentTarget.querySelector('.cx-portal-rings') ?? e.currentTarget))} aria-label="Open the full 3D view">
           <Portal />
@@ -348,9 +339,7 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
           {/* -------- profile column -------- */}
           <aside className="cx-profile">
             <div className="cx-profile-inner">
-              <Suspense fallback={<div className="cx-portrait" />}>
-                <HoloPortrait className="cx-portrait" />
-              </Suspense>
+              <img className="cx-photo" src={img('sudarsan-color.webp')} alt="Sudarsan Ravichandran" width={560} height={560} />
               <p className="cx-eyebrow">CSE (AI &amp; ML) · VIT Chennai</p>
               <h1 className="cx-name">Sudarsan<br /><span>Ravichandran</span></h1>
               <p className="cx-pitch">I build AI that learns from <em>its mistakes</em>, and the guardrails that keep it safe.</p>
@@ -365,14 +354,21 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
                   </li>
                 ))}
               </ul>
-              <nav className="cx-nav" aria-label="Sections">
-                {SECTIONS.map((sec, i) => (
-                  <a key={sec.id} href={`#${sec.id}`} className={i === active ? 'on' : ''} onClick={(e) => { e.preventDefault(); go(sec.id); }}>
-                    <i /><span>{sec.label}</span>
-                  </a>
-                ))}
-              </nav>
-              <div className="cloud-slot" aria-hidden />
+              {/* the figure for the section you are reading; its dots are the section menu */}
+              <div className="cx-fig-slot">
+                <nav className="cx-fig-nav" aria-label="Sections">
+                  {SECTIONS.map((sec, i) => (
+                    <a key={sec.id} href={`#${sec.id}`} className={i === active ? 'on' : ''} onClick={(e) => { e.preventDefault(); go(sec.id); }} title={sec.label}>
+                      <i /><span>{sec.label}</span>
+                    </a>
+                  ))}
+                </nav>
+                <AnimatePresence mode="wait">
+                  <motion.div key={active} className="cx-fig-swap" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35, ease: EASE }}>
+                    <Figure n={Math.min(active, FIGURES.length - 1)} shown={TOP} />
+                  </motion.div>
+                </AnimatePresence>
+              </div>
               <button className="cx-back-link" onClick={() => onSwitch('gate')}><ArrowLeft className="h-3.5 w-3.5" /> Back to the start</button>
             </div>
           </aside>
@@ -388,8 +384,10 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
                 </Reveal>
               ))}
             </section>
+            <Figure n={0} shown={TOP} inline />
 
             <Heading id="cx-hire" note="Click an area to see the work behind it.">Open to internships</Heading>
+            <Figure n={1} shown={TOP} inline />
             <Reveal className="cx-hire" shape>
               <Areas />
               <a className="cx-mail" href={`mailto:${EMAIL}`}>
@@ -400,6 +398,7 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
             </Reveal>
 
             <Heading id="cx-research">Research <em>&amp; recognition</em></Heading>
+            <Figure n={2} shown={TOP} inline />
             <div className="cx-bento">
               <Reveal as="article" className="cx-card wide" shape>
                 <div className="cx-mono cx-k">Research internship · NIT Trichy · May to July 2026</div>
@@ -435,9 +434,11 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
             </div>
 
             <Heading id="cx-datasets">Open datasets <em>on Kaggle</em></Heading>
+            <Figure n={3} shown={TOP} inline />
             <Datasets />
 
             <Heading id="cx-projects" note="Open a card for how it works and my part.">Six projects <em>worth your time</em></Heading>
+            <Figure n={4} shown={TOP} inline />
             <div data-shape="">
               <Projects />
             </div>
