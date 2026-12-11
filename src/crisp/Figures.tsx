@@ -1,4 +1,8 @@
+import { lazy, Suspense } from 'react';
 import { DOMAINS, PROJECTS } from '../data/projects';
+
+const Scene3D = lazy(() => import('./Scenes'));
+const STILL = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /*
  * The crisp view's figures: one small technical drawing per section, in place of decoration.
@@ -201,7 +205,9 @@ export function Figure({ n, shown, inline }: { n: number; shown: string[]; inlin
   const f = FIGURES[n];
   return (
     <figure className={`cx-fig ${inline ? 'inline' : ''}`}>
-      <div className="cx-fig-art">{f.draw(shown)}</div>
+      <div className="cx-fig-art">
+        {STILL ? f.draw(shown) : <Suspense fallback={f.draw(shown)}><Scene3D n={n} shown={shown} /></Suspense>}
+      </div>
       <figcaption>
         <b>Fig. {n + 1}</b> {f.title}. <span>{f.caption}</span>
       </figcaption>

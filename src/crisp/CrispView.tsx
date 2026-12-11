@@ -363,11 +363,10 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
                     </a>
                   ))}
                 </nav>
-                <AnimatePresence mode="wait">
-                  <motion.div key={active} className="cx-fig-swap" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35, ease: EASE }}>
-                    <Figure n={Math.min(active, FIGURES.length - 1)} shown={TOP} />
-                  </motion.div>
-                </AnimatePresence>
+                {/* one figure that stays mounted, so its 3D canvas lives on while the scene inside changes */}
+                <div className="cx-fig-swap">
+                  <Figure n={Math.min(active, FIGURES.length - 1)} shown={TOP} />
+                </div>
               </div>
               <button className="cx-back-link" onClick={() => onSwitch('gate')}><ArrowLeft className="h-3.5 w-3.5" /> Back to the start</button>
             </div>

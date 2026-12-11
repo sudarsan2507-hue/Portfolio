@@ -388,3 +388,20 @@
   .crisp .fg .draw { stroke-dashoffset: 0; animation: none; }
   .crisp .fg-pop, .crisp .fg-drop, .crisp .fg-cell, .crisp .fg-leak { animation: none; }
 }
+
+/* ---------- live 3D figures ---------- */
+.crisp .s3 { position: relative; width: 100%; height: 100%; min-height: 240px; }
+.crisp .cx-fig.inline .s3 { height: 320px; }
+.crisp .cx-fig.inline { background: #06070d; }
+.crisp .s3 canvas { display: block; }
+.crisp .s3-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.s3-label { position: absolute; left: 0; top: 0; padding: 1px 6px; border-radius: 5px; background: rgba(6, 7, 13, .72); font-family: "Geist", system-ui, sans-serif; font-size: 11.5px; line-height: 1.2; color: #9aa3bd; white-space: nowrap; transition: opacity .3s ease; user-select: none; }
+.s3-label.dim { color: #646c88; font-size: 10.5px; }
+.s3-label.bad { color: #ff6b78; font-weight: 600; }
+.s3-label.ok { color: #34d399; font-weight: 600; }
+.s3-label.col { display: grid; justify-items: center; background: none; font-size: 10.5px; text-align: center; white-space: normal; width: 76px; line-height: 1.15; }
+.s3-label.col b { margin-top: 2px; font-size: 13px; color: #eef1f8; }
+.s3-label.stat { background: none; display: grid; justify-items: start; gap: 2px; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 700; font-size: 20px; color: #9aa3bd; }
+.s3-label.stat em { font-style: normal; color: #22d3ee; }
+.s3-label.stat small { font-family: "Geist", system-ui, sans-serif; font-weight: 400; font-size: 10.5px; color: #646c88; }
+.crisp .cx-fig.inline .cx-fig-art svg { display: block; }
