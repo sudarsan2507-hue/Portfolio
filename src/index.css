@@ -513,3 +513,31 @@ section[id] { scroll-margin-top: 72px; }
   .actions { gap: 8px; }
   .dportrait figcaption { font-size: 9.5px; letter-spacing: .12em; }
 }
+
+/* ---------- film layer (detailed view): bars, title cards, viewfinder, focus pull ---------- */
+.cine-layer { pointer-events: none; }
+.cine-bar { position: fixed; left: 0; right: 0; height: 0; z-index: 35; background: #000; }
+.cine-bar.top { top: 0; } .cine-bar.bottom { bottom: 0; }
+.cine-vf { position: fixed; z-index: 36; inset: calc(92px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); font: 500 11px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: .1em; color: var(--muted, #9aa3bd); opacity: 0; transition: opacity .6s ease; }
+.cine-vf.on { opacity: 1; }
+.cine-vf i { position: absolute; width: 22px; height: 22px; border: 0 solid rgba(238, 241, 248, .5); }
+.cine-vf .tl { left: 0; top: 0; border-top-width: 1px; border-left-width: 1px; }
+.cine-vf .tr { right: 0; top: 0; border-top-width: 1px; border-right-width: 1px; }
+.cine-vf .bl { left: 0; bottom: 0; border-bottom-width: 1px; border-left-width: 1px; }
+.cine-vf .br { right: 0; bottom: 0; border-bottom-width: 1px; border-right-width: 1px; }
+.cine-vf .rec { position: absolute; left: 32px; top: 6px; color: #eef1f8; }
+.cine-vf .rec::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #f87171; animation: cine-blink 1.6s steps(2) infinite; }
+@keyframes cine-blink { 50% { opacity: .2; } }
+.cine-vf .ch { position: absolute; right: 32px; top: 6px; text-align: right; line-height: 1.5; }
+.cine-vf .ch b { color: #22d3ee; font-weight: 500; }
+.cine-vf .tc { position: absolute; left: 32px; bottom: 6px; }
+.cine-vf .lens { position: absolute; right: 32px; bottom: 6px; }
+.cine-card { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; text-align: center; animation: cine-card 1.8s cubic-bezier(.22, 1, .36, 1) both; }
+.cine-card b { display: block; font: 800 clamp(80px, 16vw, 220px)/.85 "Bricolage Grotesque", sans-serif; letter-spacing: -.06em; color: transparent; -webkit-text-stroke: 1.5px rgba(238, 241, 248, .8); animation: cine-wipe 1.8s cubic-bezier(.22, 1, .36, 1) both; }
+.cine-card span { display: block; margin-top: 18px; font: 500 13px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: .4em; text-transform: uppercase; color: #eef1f8; }
+@keyframes cine-card { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cine-wipe { 0% { clip-path: inset(0 100% 0 0); letter-spacing: .05em; } 30% { clip-path: inset(0 0 0 0); } 100% { letter-spacing: -.06em; } }
+.cx-focus { animation: cine-focus 1.3s ease .35s both; }
+@keyframes cine-focus { from { filter: blur(12px); opacity: .3; transform: scale(1.02); } to { filter: none; opacity: 1; transform: none; } }
+@media (max-width: 700px) { .cine-vf .lens { display: none; } .cine-vf { inset: calc(76px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px)); } }
+@media (prefers-reduced-motion: reduce) { .cine-layer { display: none; } .cx-focus { animation: none; } }

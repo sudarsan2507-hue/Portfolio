@@ -7,6 +7,7 @@ import { initScrollTracking, scroll, STATION_LABEL, STATIONS, stationSide, type 
 import { Chip, ProjectLinks, Reveal, ScanImg, useInView, useReducedMotion, useVisible } from './components/ui';
 import { CREDENTIALS, DATASET, DATASET2, DOMAINS, domainById, FORKS, HACKATHON, MORE_WINS, LINKS, PEOPLE, PROJECTS, PUBLICATION, type Domain, type Project } from './data/projects';
 import { cn } from './lib/utils';
+import { cine } from './three/cine';
 
 const World = lazy(() => import('./three/World'));
 const ProjectCarousel = lazy(() => import('./components/ProjectCarousel'));
@@ -58,6 +59,7 @@ export default function DetailedView({ onSwitch }: { onSwitch: (m: 'crisp' | 'ga
 
       <Nav onSwitch={onSwitch} />
       <Rail current={current} />
+      {!reduced && <CineLayer current={current} />}
 
       <main className="relative z-10">
         <Hero stats={stats} onSwitch={onSwitch} />
@@ -176,6 +178,71 @@ export default function DetailedView({ onSwitch }: { onSwitch: (m: 'crisp' | 'ga
 }
 
 /* ---------------------------------------------------------------- */
+
+/*
+ * The film layer over the page: letterbox bars while the camera flies, a title card as each
+ * chapter lands, a viewfinder with timecode and lens, and the chapter text pulling into focus.
+ * None of it shows on the hero, so the opening screen stays as it is.
+ */
+function CineLayer({ current }: { current: number }) {
+  const top = useRef<HTMLDivElement>(null);
+  const bot = useRef<HTMLDivElement>(null);
+  const tc = useRef<HTMLSpanElement>(null);
+  const lens = useRef<HTMLSpanElement>(null);
+  const [card, setCard] = useState<{ i: number; key: number } | null>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    let raf = 0;
+    const t0 = performance.now();
+    const loop = (now: number) => {
+      const h = Math.min(1, cine.swoop * 1.4) * 11 * cine.away;
+      if (top.current) top.current.style.height = `${h}vh`;
+      if (bot.current) bot.current.style.height = `${h}vh`;
+      const fr = Math.floor(((now - t0) / 1000) * 24);
+      if (tc.current) tc.current.textContent = [Math.floor(fr / 86400), Math.floor(fr / 1440) % 60, Math.floor(fr / 24) % 60, fr % 24].map((x) => pad(x)).join(':');
+      if (lens.current) lens.current.textContent = `LENS ${Math.round(12 / Math.tan((cine.fov * Math.PI) / 360))}MM · SPEED ${(cine.vel * 24).toFixed(1)}`;
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; } // no card for wherever the page opened
+    if (current === 0) return;
+    setCard({ i: current, key: Date.now() });
+    const body = document.getElementById(STATIONS[current])?.querySelector('.chapter-body, .wrap');
+    if (body) {
+      body.classList.remove('cx-focus');
+      void (body as HTMLElement).offsetWidth;
+      body.classList.add('cx-focus');
+    }
+    const t = window.setTimeout(() => setCard(null), 1800);
+    return () => window.clearTimeout(t);
+  }, [current]);
+  const id = STATIONS[current];
+  const n = id === 'contact' ? 8 : id === 'universe' ? 7 : current;
+  return (
+    <div className="cine-layer" aria-hidden>
+      <div ref={top} className="cine-bar top" />
+      <div ref={bot} className="cine-bar bottom" />
+      <div className={cn('cine-vf', current > 0 && 'on')}>
+        <i className="tl" /><i className="tr" /><i className="bl" /><i className="br" />
+        <span className="rec">REC</span>
+        <span className="ch"><b>CH {pad(n)}</b> / 08<br />{STATION_LABEL[id].toUpperCase()}</span>
+        <span ref={tc} className="tc" />
+        <span ref={lens} className="lens" />
+      </div>
+      {card && (
+        <div key={card.key} className="cine-card">
+          <div>
+            <b>{pad(STATIONS[card.i] === 'contact' ? 8 : STATIONS[card.i] === 'universe' ? 7 : card.i)}</b>
+            <span>{STATION_LABEL[STATIONS[card.i]]}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Nav({ onSwitch }: { onSwitch: (m: 'crisp' | 'gate') => void }) {
   return (
