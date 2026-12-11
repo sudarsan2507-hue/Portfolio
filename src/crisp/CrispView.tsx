@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, ChevronDown, Data
 import { TunnelPreview } from './QuantumTunnel';
 import { Figure, FIGURES } from './Figures';
 import Reel from './Reel';
+import { Scramble, SplitField, useSpotlight } from './Lively';
 import { DATASET, DATASET2, domainById, EMAIL, HACKATHON, INTERN_AREAS, LINKS, PEOPLE, PROJECTS, PUBLICATION, type Project } from '../data/projects';
 
 /*
@@ -127,16 +128,36 @@ function Portal() {
 
 /* ---------------- internship areas ---------------- */
 
+const AREA_MS = 5200;
 function Areas() {
   const [open, setOpen] = useState<string | null>(INTERN_AREAS[0].id);
+  const [auto, setAuto] = useState(true);
+  const [inView, setInView] = useState(false);
+  const [hold, setHold] = useState(false);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (!list.current) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.35 });
+    io.observe(list.current);
+    return () => io.disconnect();
+  }, []);
+  const running = auto && inView && !hold && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setTimeout(() => {
+      const i = INTERN_AREAS.findIndex((a) => a.id === open);
+      setOpen(INTERN_AREAS[(i + 1) % INTERN_AREAS.length].id);
+    }, AREA_MS);
+    return () => window.clearTimeout(id);
+  }, [running, open]);
   return (
-    <ol className="cx-areas">
+    <ol ref={list} className={`cx-areas ${running ? 'auto' : ''}`} onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} style={{ ['--area-ms' as string]: `${AREA_MS}ms` }}>
       {INTERN_AREAS.map((a, i) => {
         const on = open === a.id;
         return (
           <li key={a.id} className={on ? 'on' : ''} style={{ ['--c' as string]: a.color }}
            >
-            <button className="cx-area-head" aria-expanded={on} aria-controls={`area-${a.id}`} onClick={() => setOpen(on ? null : a.id)}
+            <button className="cx-area-head" aria-expanded={on} aria-controls={`area-${a.id}`} onClick={() => { setAuto(false); setOpen(on ? null : a.id); }}
              >
               <span className="cx-area-n">{String(i + 1).padStart(2, '0')}</span>
               <span className="cx-area-title">{a.title}</span>
@@ -145,6 +166,7 @@ function Areas() {
                 {a.proofs.map((p) => <i key={p.name} />)}
               </span>
               <ChevronDown className="cx-area-chev h-4 w-4" aria-hidden />
+              {on && <span key={open} className="cx-area-prog" aria-hidden />}
             </button>
             <AnimatePresence initial={false}>
               {on && (
@@ -154,7 +176,7 @@ function Areas() {
                   <ul>
                     {a.proofs.map((p, k) => (
                       <motion.li key={p.name} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + k * 0.06, duration: 0.35, ease: EASE }}>
-                        <a href={p.href} target="_blank" rel="noreferrer">
+                        <a className="cx-spot" href={p.href} target="_blank" rel="noreferrer">
                           <b>{p.name}<ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></b>
                           <span>{p.proof}</span>
                         </a>
@@ -178,14 +200,16 @@ const DS = [
     id: 'isic', tab: 'ISIC 2019', title: 'ISIC 2019, leakage-free', sub: 'Skin-cancer images',
     doi: '10.34740/kaggle/dsv/20910302', body: 'Many ISIC photos show the same lesion twice, so a random split leaks. This version splits by lesion, cleans every image and resizes it to 224 × 224.',
     nums: [{ to: 25331, label: 'images, 8 classes' }, { text: '0', label: 'lesions shared across splits' }],
-    split: 'train 20,308 · val 2,448 · test 2,575 · 0.3 GB, down from 9.1 GB',
+    split: '0.3 GB, down from 9.1 GB',
+    parts: [{ label: 'train', n: 20308 }, { label: 'val', n: 2448 }, { label: 'test', n: 2575 }], per: 50, unit: '50 images',
     links: [{ label: 'View on Kaggle', href: DATASET.url }],
   },
   {
     id: 'ixi', tab: 'IXI brain MRI', title: DATASET2.short, sub: 'Preprocessed for brain-age models',
     doi: DATASET2.doiLabel, body: 'T1 scans from the public IXI collection, skull-stripped and registered to one template, with age, sex, site and scanner in one labels file. They are the scans from my iAudit fairness audit.',
     nums: [{ to: 492, label: 'scans, one per person' }, { text: '1 mm', label: 'MNI152 space, 182 × 218 × 182' }],
-    split: `train 393 · val 49 · test 50 · split by subject · ${DATASET2.licence}`,
+    split: `split by subject · ${DATASET2.licence}`,
+    parts: [{ label: 'train', n: 393 }, { label: 'val', n: 49 }, { label: 'test', n: 50 }], per: 1, unit: 'one scan',
     links: [{ label: 'View on Kaggle', href: DATASET2.url }, { label: 'Starter notebook', href: DATASET2.notebook }],
   },
 ] as const;
@@ -194,7 +218,7 @@ function Datasets() {
   const [tab, setTab] = useState(0);
   const d = DS[tab];
   return (
-    <Reveal as="article" className="cx-card cx-ds" shape>
+    <Reveal as="article" className="cx-card cx-spot cx-ds" shape>
       <div className="cx-tabs" role="tablist" aria-label="Datasets">
         {DS.map((x, i) => (
           <button key={x.id} role="tab" aria-selected={tab === i} aria-controls="cx-ds-panel" onClick={() => setTab(i)}>
@@ -213,7 +237,7 @@ function Datasets() {
               <div key={n.label}><b>{'to' in n ? <Count to={n.to} /> : n.text}</b><span>{n.label}</span></div>
             ))}
           </div>
-          <div className="cx-split" aria-hidden><i /><i /><i /></div>
+          <SplitField parts={d.parts.map((x, i) => ({ ...x, color: ['#22d3ee', '#7dd3fc', '#94a3b8'][i] }))} per={d.per} unit={d.unit} />
           <p className="cx-mono cx-dim">{d.split}</p>
           <div className="cx-links">
             {d.links.map((l) => <a key={l.href} className="cx-text-link" href={l.href} target="_blank" rel="noreferrer">{l.label} <ArrowUpRight className="h-4 w-4" /></a>)}
@@ -263,6 +287,8 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
   const bar = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  useSpotlight(root);
   useEffect(() => {
     const on = () => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -283,7 +309,7 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="crisp">
+      <div className="crisp" ref={root}>
         <div ref={bar} className="cx-progress" aria-hidden />
 
         <button className={`cx-portal ${scrolled ? 'show' : ''}`} onClick={(e) => onSwitch('detailed', centre(e.currentTarget.querySelector('.cx-portal-rings') ?? e.currentTarget))} aria-label="Open the full 3D view">
@@ -311,19 +337,16 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
                 ))}
               </ul>
               {/* the figure for the section you are reading; its dots are the section menu */}
-              <div className="cx-fig-slot">
-                <nav className="cx-fig-nav" aria-label="Sections">
-                  {SECTIONS.map((sec, i) => (
-                    <a key={sec.id} href={`#${sec.id}`} className={i === active ? 'on' : ''} onClick={(e) => { e.preventDefault(); go(sec.id); }} title={sec.label}>
-                      <i /><span>{sec.label}</span>
-                    </a>
-                  ))}
-                </nav>
-                {/* one figure that stays mounted, so its 3D canvas lives on while the scene inside changes */}
-                <div className="cx-fig-swap">
-                  <Figure n={Math.min(active, FIGURES.length - 1)} shown={TOP} />
-                </div>
-              </div>
+              <nav className="cx-nav" aria-label="Sections">
+                {SECTIONS.map((sec, i) => (
+                  <a key={sec.id} href={`#${sec.id}`} className={i === active ? 'on' : ''} onClick={(e) => { e.preventDefault(); go(sec.id); }}>
+                    <span className="cx-nav-n">{String(i + 1).padStart(2, '0')}</span>
+                    <span className="cx-nav-t">{sec.label}</span>
+                    <i aria-hidden />
+                  </a>
+                ))}
+              </nav>
+              <div className="cx-grow" />
               <button className="cx-back-link" onClick={() => onSwitch('gate')}><ArrowLeft className="h-3.5 w-3.5" /> Back to the start</button>
             </div>
           </aside>
@@ -332,17 +355,17 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
           <main className="cx-content">
             <section id="cx-highlights" aria-label="Highlights" className="cx-wins" data-shape="">
               {WINS.map((w, i) => (
-                <Reveal key={w.label} className={`cx-win ${w.gold ? 'gold' : ''}`} delay={i * 60}>
-                  <b>{w.value}</b>
+                <Reveal key={w.label} className={`cx-win cx-spot ${w.gold ? 'gold' : ''}`} delay={i * 60}>
+                  <b><Scramble text={w.value} delay={i * 90} /></b>
                   <span>{w.label}</span>
                   <small>{w.sub}</small>
                 </Reveal>
               ))}
             </section>
-            <Figure n={0} shown={TOP} inline />
+            <Figure n={0} shown={TOP} />
 
             <Heading id="cx-hire" note="Click an area to see the work behind it.">Open to internships</Heading>
-            <Figure n={1} shown={TOP} inline />
+            <Figure n={1} shown={TOP} />
             <Reveal className="cx-hire" shape>
               <Areas />
               <a className="cx-mail" href={`mailto:${EMAIL}`}>
@@ -353,21 +376,21 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
             </Reveal>
 
             <Heading id="cx-research">Research <em>&amp; recognition</em></Heading>
-            <Figure n={2} shown={TOP} inline />
+            <Figure n={2} shown={TOP} />
             <div className="cx-bento">
-              <Reveal as="article" className="cx-card wide" shape>
+              <Reveal as="article" className="cx-card cx-spot wide" shape>
                 <div className="cx-mono cx-k">Research internship · NIT Trichy · May to July 2026</div>
                 <h3>GradeRAG <small>RAG that remembers its wrong answers</small></h3>
                 <p>Every wrong answer goes into a Mistake Knowledge Graph and comes back as a warning on similar questions. Rated <b>Excellent</b>; paper under review.</p>
                 <div className="cx-compare" aria-label="Exact match on HotpotQA: 58 percent with standard RAG, 87.5 percent with GradeRAG">
                   <div><span>Standard RAG</span><i style={{ ['--w' as string]: '58%' }} /><b>58.0%</b></div>
-                  <div className="mine"><span>GradeRAG</span><i style={{ ['--w' as string]: '87.5%' }} /><b><Count to={87.5} decimals={1} suffix="%" /></b></div>
+                  <div className="mine"><span>GradeRAG</span><i style={{ ['--w' as string]: '87.5%' }}><em className="cx-gain" style={{ ['--from' as string]: `${(58 / 87.5) * 100}%` }}><span>+29.5</span></em></i><b><Count to={87.5} decimals={1} suffix="%" /></b></div>
                 </div>
                 <p className="cx-mono cx-dim">+29.5 points exact match · 5 of 6 model–dataset pairs improved · 3 LLMs</p>
                 <p className="cx-people-line">Supervised by <b>{sup.name}</b> · mentored by <b>{mentor.name}</b></p>
               </Reveal>
 
-              <Reveal as="article" className="cx-card" shape style={{ ['--c' as string]: '#fbbf24' }}>
+              <Reveal as="article" className="cx-card cx-spot cx-hack" shape style={{ ['--c' as string]: '#fbbf24' }}>
                 <div className="cx-mono cx-k">Hackathons</div>
                 <ol className="cx-steps">
                   <li className="gold"><Trophy className="h-4 w-4" /><div><b>Winner · {HACKATHON.name}</b><span>spatialAuth: I built the ML login backend</span></div></li>
@@ -376,7 +399,7 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
                 </ol>
               </Reveal>
 
-              <Reveal as="article" className="cx-card" shape delay={90}>
+              <Reveal as="article" className="cx-card cx-spot cx-pub" shape delay={90}>
                 <div className="cx-mono cx-k">IEEE publication · 2026</div>
                 <h3 className="sm">{PUBLICATION.title}</h3>
                 <svg className="cx-band" viewBox="0 0 300 70" aria-hidden>
@@ -389,11 +412,11 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
             </div>
 
             <Heading id="cx-datasets">Open datasets <em>on Kaggle</em></Heading>
-            <Figure n={3} shown={TOP} inline />
+            <Figure n={3} shown={TOP} />
             <Datasets />
 
             <Heading id="cx-projects" note="Scroll and they come to you, one at a time. Click the front card for how it works.">Six projects <em>worth your time</em></Heading>
-            <Figure n={4} shown={TOP} inline />
+            <Figure n={4} shown={TOP} />
             <Reel projects={top} />
 
             <Gateway onSwitch={onSwitch} />

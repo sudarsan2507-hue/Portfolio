@@ -79,17 +79,19 @@
 .crisp .cx-social a:hover { border-color: var(--cyan); color: var(--cyan); }
 .crisp .cx-social svg { color: var(--muted); }
 
-.crisp .cx-fig-slot { display: none; }
+/* section menu in the profile column */
+.crisp .cx-nav { display: none; }
 @media (min-width: 960px) {
-  .crisp .cx-fig-slot { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
-  .crisp .cx-fig-nav { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
-  .crisp .cx-fig-nav a { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; color: var(--faint); transition: color .25s; }
-  .crisp .cx-fig-nav i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid currentColor; transition: background .25s, border-color .25s; }
-  .crisp .cx-fig-nav a:hover { color: var(--fg); }
-  .crisp .cx-fig-nav a.on { color: var(--fg); }
-  .crisp .cx-fig-nav a.on i { background: var(--cyan); border-color: var(--cyan); }
-  .crisp .cx-fig-swap { flex: 1 1 auto; min-height: 0; display: flex; }
-  .crisp .cx-fig-swap .cx-fig { flex: 1 1 auto; min-height: 0; }
+  .crisp .cx-nav { display: grid; gap: 2px; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .crisp .cx-nav a { position: relative; display: grid; grid-template-columns: 28px 1fr; align-items: center; padding: 9px 12px; border-radius: 10px; color: var(--faint); transition: color .2s ease, background-color .2s ease; }
+  .crisp .cx-nav-n { font-family: var(--mono); font-size: 11px; }
+  .crisp .cx-nav-t { font-size: 14.5px; font-weight: 600; }
+  .crisp .cx-nav i { position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--cyan); transform: scaleY(0); transition: transform .3s cubic-bezier(.23, 1, .32, 1); }
+  .crisp .cx-nav a:hover { color: var(--fg); background: rgba(255, 255, 255, .03); }
+  .crisp .cx-nav a.on { color: var(--fg); background: rgba(34, 211, 238, .06); }
+  .crisp .cx-nav a.on .cx-nav-n { color: var(--cyan); }
+  .crisp .cx-nav a.on i { transform: none; }
+  .crisp .cx-grow { flex: 1 1 auto; }
 }
 .crisp .cx-back-link { margin-top: 16px; display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--faint); }
 .crisp .cx-back-link:hover { color: var(--fg); }
@@ -128,7 +130,7 @@
 @media (min-width: 640px) { .crisp .cx-wins { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .crisp .cx-win { padding: 16px 18px; border-radius: 0; border: 0; min-width: 0; }
 .crisp .cx-win b { display: block; font-family: var(--display); font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
-.crisp .cx-win span { display: block; margin-top: 4px; font-size: 13.5px; font-weight: 600; }
+.crisp .cx-win > span { display: block; margin-top: 4px; font-size: 13.5px; font-weight: 600; }
 .crisp .cx-win small { display: block; margin-top: 2px; font-size: 12px; color: var(--faint); }
 .crisp .cx-win.gold { box-shadow: inset 0 2px 0 var(--gold); }
 .crisp .cx-win.gold b { color: var(--gold); }
@@ -308,16 +310,17 @@
   .crisp .cx-name { font-size: 2.9rem; }
   .crisp .cx-pitch { margin-top: 12px; font-size: 15.5px; }
   .crisp .cx-open { margin-top: 14px; }
-  .crisp .cx-fig-slot { margin-top: 18px; padding-top: 14px; }
+  .crisp .cx-nav { margin-top: 18px; padding-top: 12px; }
+  .crisp .cx-nav a { padding: 6px 12px; }
 }
 
 /* ---------- figures ---------- */
 .crisp .cx-fig { margin: 0; display: flex; flex-direction: column; min-height: 0; }
-.crisp .cx-fig.inline { margin: 28px 0 0; padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-solid); }
-@media (min-width: 960px) { .crisp .cx-fig.inline { display: none; } }
+.crisp .cx-fig { margin: 0 0 16px; padding: 0 0 14px; border: 1px solid var(--line); border-radius: 16px; background: #06070d; overflow: hidden; }
+.crisp .cx-fig figcaption { padding: 0 18px; }
 .crisp .cx-fig-art { flex: 1 1 auto; min-height: 120px; display: flex; }
 .crisp .cx-fig-art svg { width: 100%; height: 100%; max-height: 100%; }
-.crisp .cx-fig.inline .cx-fig-art svg { height: auto; max-height: 300px; }
+.crisp .cx-fig .cx-fig-art svg { height: auto; max-height: 320px; margin: 12px auto 0; }
 .crisp .cx-fig figcaption { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--fg); }
 .crisp .cx-fig figcaption b { font-weight: 700; }
 .crisp .cx-fig figcaption span { font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--muted); }
@@ -368,8 +371,7 @@
 
 /* ---------- live 3D figures ---------- */
 .crisp .s3 { position: relative; width: 100%; height: 100%; min-height: 240px; }
-.crisp .cx-fig.inline .s3 { height: 320px; }
-.crisp .cx-fig.inline { background: #06070d; }
+.crisp .cx-fig .s3 { height: clamp(300px, 34vw, 400px); }
 .crisp .s3 canvas { display: block; }
 .crisp .s3-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .s3-label { position: absolute; left: 0; top: 0; padding: 1px 6px; border-radius: 5px; background: rgba(6, 7, 13, .72); font-family: "Geist", system-ui, sans-serif; font-size: 11.5px; line-height: 1.2; color: #9aa3bd; white-space: nowrap; transition: opacity .3s ease; user-select: none; }
@@ -381,7 +383,6 @@
 .s3-label.stat { background: none; display: grid; justify-items: start; gap: 2px; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 700; font-size: 20px; color: #9aa3bd; }
 .s3-label.stat em { font-style: normal; color: #22d3ee; }
 .s3-label.stat small { font-family: "Geist", system-ui, sans-serif; font-weight: 400; font-size: 10.5px; color: #646c88; }
-.crisp .cx-fig.inline .cx-fig-art svg { display: block; }
 
 /* ================= projects reel: pinned, scroll-driven ================= */
 .crisp .cx-reel { position: relative; margin-top: 8px; overflow-x: clip; overflow-clip-margin: 12px; }
@@ -452,4 +453,84 @@
 @media (prefers-reduced-motion: reduce) {
   .crisp .cx-w > span { transform: none; transition: none; }
   .crisp .cx-win { animation: none; }
+}
+
+/* ================= lively sections ================= */
+/* a soft light that follows the pointer over a card, and lights its edge */
+@media (hover: hover) and (pointer: fine) {
+  .crisp .cx-spot { position: relative; isolation: isolate; }
+  .crisp .cx-spot::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s ease;
+    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--c, #22d3ee) 13%, transparent), transparent 65%); }
+  .crisp .cx-spot::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s ease; padding: 1px;
+    background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--c, #22d3ee) 70%, transparent), transparent 70%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .crisp .cx-spot:hover::after, .crisp .cx-spot:hover::before { opacity: 1; }
+}
+.crisp .cx-win b span { font-variant-numeric: tabular-nums; }
+
+/* the gold tile catches the light once */
+.crisp .cx-win.gold { overflow: hidden; }
+.crisp .cx-win.gold.in b { background: linear-gradient(100deg, var(--gold) 40%, #fff7d6 50%, var(--gold) 60%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: cx-shine 2.4s cubic-bezier(.645, .045, .355, 1) 1s both; }
+@keyframes cx-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* internship areas: they open one after another until you pick one */
+.crisp .cx-area-head { position: relative; }
+.crisp .cx-area-prog { position: absolute; left: 18px; right: 16px; bottom: 0; height: 2px; border-radius: 2px; background: var(--c); transform-origin: left; transform: scaleX(0); opacity: 0; }
+.crisp .cx-areas.auto .cx-area-prog { opacity: .8; animation: cx-prog var(--area-ms) linear both; }
+@keyframes cx-prog { to { transform: scaleX(1); } }
+.crisp .cx-area-count i { transform: scale(0); transition: transform .4s cubic-bezier(.34, 1.56, .64, 1); }
+.crisp .cx-reveal.in .cx-area-count i { transform: none; }
+.crisp .cx-reveal.in .cx-areas > li:nth-child(1) .cx-area-count i { transition-delay: .2s; }
+.crisp .cx-reveal.in .cx-areas > li:nth-child(2) .cx-area-count i { transition-delay: .35s; }
+.crisp .cx-reveal.in .cx-areas > li:nth-child(3) .cx-area-count i { transition-delay: .5s; }
+.crisp .cx-reveal.in .cx-areas > li:nth-child(4) .cx-area-count i { transition-delay: .65s; }
+.crisp .cx-areas > li { opacity: 0; transform: translateX(-10px); transition: opacity .5s ease, transform .6s cubic-bezier(.23, 1, .32, 1), background-color .3s; }
+.crisp .cx-reveal.in .cx-areas > li { opacity: 1; transform: none; }
+.crisp .cx-reveal.in .cx-areas > li:nth-child(2) { transition-delay: .08s; }
+.crisp .cx-reveal.in .cx-areas > li:nth-child(3) { transition-delay: .16s; }
+.crisp .cx-reveal.in .cx-areas > li:nth-child(4) { transition-delay: .24s; }
+
+/* GradeRAG: the part of the bar that is the gain lights up after the race */
+.crisp .cx-compare i { position: relative; overflow: visible; }
+.crisp .cx-gain { position: absolute; left: var(--from); right: 0; top: 0; bottom: 0; border-radius: 0 5px 5px 0; background: #a5f3fc; opacity: 0; font-style: normal; }
+.crisp .cx-gain span { position: absolute; right: 0; bottom: calc(100% + 4px); padding: 1px 6px; border-radius: 6px; font-family: var(--mono); font-size: 10.5px; color: #04131a; background: var(--cyan); transform: translateY(4px); opacity: 0; }
+.crisp .cx-reveal.in .cx-gain { animation: cx-gain 2.6s ease-in-out 1.7s infinite; }
+.crisp .cx-reveal.in .cx-gain span { animation: cx-gain-tag .4s cubic-bezier(.23, 1, .32, 1) 1.6s forwards; }
+@keyframes cx-gain { 0%, 100% { opacity: .15; } 50% { opacity: .75; } }
+@keyframes cx-gain-tag { to { opacity: 1; transform: none; } }
+
+/* hackathons: the timeline draws down and each badge pops as the line reaches it */
+.crisp .cx-hack .cx-steps li { opacity: 0; transform: translateY(8px); transition: opacity .45s ease, transform .55s cubic-bezier(.23, 1, .32, 1); }
+.crisp .cx-hack .cx-steps li + li::before { transform: scaleY(0); transform-origin: top; transition: transform .45s cubic-bezier(.645, .045, .355, 1); }
+.crisp .cx-hack .cx-steps svg { transform: scale(.5); transition: transform .5s cubic-bezier(.34, 1.56, .64, 1); }
+.crisp .cx-hack.in .cx-steps li, .crisp .cx-hack.in .cx-steps svg { opacity: 1; transform: none; }
+.crisp .cx-hack.in .cx-steps li + li::before { transform: none; }
+.crisp .cx-hack.in .cx-steps li:nth-child(1) { transition-delay: .2s; } .crisp .cx-hack.in .cx-steps li:nth-child(1) svg { transition-delay: .25s; }
+.crisp .cx-hack.in .cx-steps li:nth-child(2)::before { transition-delay: .5s; }
+.crisp .cx-hack.in .cx-steps li:nth-child(2) { transition-delay: .7s; } .crisp .cx-hack.in .cx-steps li:nth-child(2) svg { transition-delay: .75s; }
+.crisp .cx-hack.in .cx-steps li:nth-child(3)::before { transition-delay: 1s; }
+.crisp .cx-hack.in .cx-steps li:nth-child(3) { transition-delay: 1.2s; } .crisp .cx-hack.in .cx-steps li:nth-child(3) svg { transition-delay: 1.25s; }
+.crisp .cx-hack.in .cx-steps .gold svg { animation: cx-trophy 3.2s ease-in-out 1.6s infinite; }
+@keyframes cx-trophy { 0%, 80%, 100% { transform: none; } 86% { transform: rotate(-12deg) scale(1.08); } 92% { transform: rotate(9deg) scale(1.08); } }
+
+/* IEEE: the two energy bands draw in before the carriers start moving */
+.crisp .cx-pub .cx-band path { stroke-dasharray: 420; stroke-dashoffset: 420; transition: stroke-dashoffset 1.4s cubic-bezier(.645, .045, .355, 1) .2s; }
+.crisp .cx-pub .cx-band path.v { transition-delay: .4s; }
+.crisp .cx-pub.in .cx-band path { stroke-dashoffset: 0; }
+.crisp .cx-pub .cx-band circle { opacity: 0; transition: opacity .4s ease 1.5s; }
+.crisp .cx-pub.in .cx-band circle { opacity: 1; }
+
+/* datasets: the field of squares */
+.crisp .cx-field { margin-top: 16px; }
+.crisp .cx-field canvas { display: block; }
+.crisp .cx-field-key { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); }
+.crisp .cx-field-key i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; vertical-align: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .crisp .cx-win.gold.in b { animation: none; background: none; color: var(--gold); }
+  .crisp .cx-area-prog, .crisp .cx-gain, .crisp .cx-gain span, .crisp .cx-hack .cx-steps svg { animation: none !important; }
+  .crisp .cx-gain span { opacity: 1; transform: none; }
+  .crisp .cx-areas > li, .crisp .cx-area-count i, .crisp .cx-hack .cx-steps li, .crisp .cx-hack .cx-steps svg, .crisp .cx-hack .cx-steps li + li::before { opacity: 1; transform: none; transition: none; }
+  .crisp .cx-pub .cx-band path { stroke-dashoffset: 0; transition: none; }
+  .crisp .cx-pub .cx-band circle { opacity: 1; transition: none; }
 }
