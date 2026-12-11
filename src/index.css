@@ -560,3 +560,27 @@ section[id] { scroll-margin-top: 72px; }
 .gate-card { position: absolute; }
 @media (max-width: 700px) { .gate .cine-vf.gate-vf .ch { display: none; } }
 @media (prefers-reduced-motion: reduce) { .gate-bar, .gate-credit, .gate-card, .gate-skip { display: none; } }
+
+/* ---------- phones and short screens ---------- */
+/* the viewfinder is decoration; on small or short screens it would sit on top of the words */
+@media (max-width: 700px), (max-height: 520px) {
+  .cine-vf, .gate .cine-vf.gate-vf { display: none; }
+  .cine-card b { font-size: clamp(64px, 22vw, 120px); }
+}
+/* very narrow phones: the detailed view's top bar fits on one line */
+@media (max-width: 380px) {
+  .brand { font-size: 14px; }
+  .nav-links a, .nav-links button { padding: 6px; }
+  .nav { padding-left: 12px; padding-right: 12px; }
+}
+/* landscape phones: compact gate */
+@media (max-height: 520px) {
+  .gate-ui { justify-content: flex-start; gap: 14px; overflow-y: auto; padding-block: 14px; }
+  .gate-name { font-size: clamp(1.8rem, 6vw, 2.6rem); }
+  .gate-tag { margin-top: 6px; font-size: 15px; }
+  .gate-eyebrow { display: none; }
+  .gc-title { font-size: clamp(40px, 9vh, 64px); }
+  .gate-choice .pv, .gate-hint, .gate-or { display: none; }
+  .gate-credit b { font-size: 24px; }
+  .gate-skip { bottom: 10px; right: 12px; }
+}

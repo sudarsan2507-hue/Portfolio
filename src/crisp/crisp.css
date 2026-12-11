@@ -661,3 +661,42 @@
   .crisp .cx-hero-copy { position: relative; }
   .crisp .cx-hero-copy::before { content: ""; position: absolute; z-index: -1; inset: -30vh -40px -20px; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(5, 6, 11, .85) 45%); }
 }
+
+/* ---------- phones and short screens ---------- */
+@media (max-height: 520px) {
+  .crisp .cx-bar { padding-block: 8px; }
+  .crisp .cx-bar-nav a { padding: 4px 8px; }
+  .crisp .cx-hero { padding-top: 64px; }
+  .crisp .cx-hero-name { font-size: clamp(2.4rem, 7vw, 3.6rem); }
+  .crisp .cx-hero-pitch { margin-top: 10px; font-size: 15px; }
+  .crisp .cx-hero-cta { margin-top: 12px; }
+  .crisp .cx-hero-copy { padding-bottom: 16px; }
+  .crisp .cx-hero-scroll { display: none; }
+  .crisp .cx-ticker li { padding: 8px 22px; }
+  .crisp .cx-ticker li b { font-size: 22px; }
+  .crisp .cx-ch-pin { padding: 60px 0 16px; align-items: center; }
+  .crisp.cine .cx-h h2 { font-size: clamp(26px, 4vw, 36px); }
+  .crisp .cx-big { margin-top: 10px; }
+  .crisp .cx-big b { font-size: clamp(40px, 11vh, 64px); }
+  .crisp .cx-big > span { font-size: 13.5px; }
+  .crisp .cx-chips { margin-top: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crisp .cx-chips a { padding: 8px 12px; }
+  .crisp .cx-chips a span { display: none; }
+  .crisp .cx-ch .cx-field { display: none; }
+  /* the reel: a smaller card so the whole stage fits a landscape phone */
+  .crisp.cine .cx-reel-stage { padding: 56px 0 10px; gap: 8px; }
+  .crisp .cx-reel-card { width: min(78%, 520px, calc((100svh - 200px) * 1.6)); }
+  .crisp .cx-reel-info { min-height: 0; }
+  .crisp .cx-reel-info p, .crisp .cx-reel-info .cx-accent { display: none; }
+  .crisp .cx-reel-info h3 { font-size: 20px; }
+  .crisp .cx-reel-actions { margin-top: 4px; }
+  .crisp .cx-reel-sheet { bottom: 10px; max-height: calc(100% - 66px); }
+  .crisp .cx-ch-projects, .crisp .cx-ch-next { padding-top: 14svh; }
+}
+/* small phones in portrait: chapter text a little tighter so it never runs under the bar */
+@media (max-width: 380px) {
+  .crisp.cine .cx-h h2 { font-size: 30px; }
+  .crisp .cx-big b { font-size: 48px; }
+  .crisp .cx-hero-name { font-size: clamp(2.3rem, 13vw, 3rem); }
+  .crisp .cx-bar { gap: 10px; padding-inline: 12px; }
+}
