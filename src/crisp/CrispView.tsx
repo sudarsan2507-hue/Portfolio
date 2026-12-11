@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, ChevronDown, Database, Github, Globe, Linkedin, Mail, Plus, Trophy } from 'lucide-react';
 import { TunnelPreview } from './QuantumTunnel';
 import { Figure, FIGURES } from './Figures';
+import Reel from './Reel';
 import { DATASET, DATASET2, domainById, EMAIL, HACKATHON, INTERN_AREAS, LINKS, PEOPLE, PROJECTS, PUBLICATION, type Project } from '../data/projects';
 
 /*
@@ -59,6 +60,18 @@ function Reveal({ children, className = '', as: Tag = 'div', delay = 0, shape, i
   );
 }
 
+/** Splits a heading into words that rise into place one after another. */
+let wi = 0;
+function words(node: ReactNode): ReactNode {
+  if (typeof node === 'string') return node.split(/(\s+)/).map((w, i) => (/^\s+$/.test(w) ? w : <span key={i} className="cx-w"><span style={{ ['--w' as string]: wi++ % 8 }}>{w}</span></span>));
+  if (Array.isArray(node)) { wi = 0; return node.map((n, i) => <Fragment key={i}>{words(n)}</Fragment>); }
+  if (node && typeof node === 'object' && 'props' in node) {
+    const el = node as React.ReactElement<{ children?: ReactNode }>;
+    return { ...el, props: { ...el.props, children: words(el.props.children) } };
+  }
+  return node;
+}
+
 function Heading({ id, children, note }: { id: string; children: ReactNode; note?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
   const [seen, setSeen] = useState(false);
@@ -70,7 +83,7 @@ function Heading({ id, children, note }: { id: string; children: ReactNode; note
   }, []);
   return (
     <header className={`cx-h ${seen ? 'in' : ''}`}>
-      <h2 ref={ref} id={id}>{children}</h2>
+      <h2 ref={ref} id={id}>{words(children)}</h2>
       {note && <p>{note}</p>}
     </header>
   );
@@ -212,63 +225,6 @@ function Datasets() {
 }
 
 /* ---------------- projects that open in place ---------------- */
-
-function ProjectCard({ p, open, onToggle, delay }: { p: Project; open: boolean; onToggle: () => void; delay: number }) {
-  const d = domainById[p.domain];
-  const m = p.metrics?.[0];
-  return (
-    <motion.article layout transition={{ layout: { duration: 0.5, ease: EASE } }} className={`cx-proj ${open ? 'open' : ''}`} style={{ ['--c' as string]: d.color }}
-     >
-      <Reveal className="cx-proj-inner" delay={delay}>
-        {p.image && (
-          <motion.a layout="position" href={p.repo} target="_blank" rel="noreferrer" className="cx-proj-img" aria-label={`${p.name} on GitHub`}>
-            <img src={img(p.image.src)} alt={p.image.caption} loading="lazy" />
-            {p.image.illustration && <span className="cx-illu">Illustration</span>}
-            {m && <b className="cx-badge">{m.value}<small>{m.label}</small></b>}
-          </motion.a>
-        )}
-        <motion.div layout="position" className="cx-proj-body">
-          <div className="cx-mono cx-accent">{(p.context ?? d.label).split(' · ').slice(0, 2).join(' · ')}</div>
-          <h3>{p.name}</h3>
-          <p>{p.tagline}</p>
-          <button className="cx-more" aria-expanded={open} onClick={onToggle}>
-            <Plus className="h-3.5 w-3.5" aria-hidden /> {open ? 'Less' : 'How it works'}
-          </button>
-          <AnimatePresence initial={false}>
-            {open && (
-              <motion.div className="cx-proj-more" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: EASE }}>
-                <p>{p.description}</p>
-                {p.role && <p className="cx-role"><b>My part.</b> {p.role}</p>}
-                {p.metrics && p.metrics.length > 1 && (
-                  <div className="cx-proj-metrics">
-                    {p.metrics.slice(0, 3).map((x) => <div key={x.label}><b>{x.value}</b><span>{x.label}</span></div>)}
-                  </div>
-                )}
-                <p className="cx-mono cx-dim">{p.stack.join(' · ')}</p>
-                <div className="cx-links">
-                  <a className="cx-text-link" href={p.repo} target="_blank" rel="noreferrer">Repository <ArrowUpRight className="h-4 w-4" /></a>
-                  {p.live && <a className="cx-text-link" href={p.live.url} target="_blank" rel="noreferrer">{p.live.label} <ArrowUpRight className="h-4 w-4" /></a>}
-                  {p.branch && <a className="cx-text-link" href={p.branch.url} target="_blank" rel="noreferrer">{p.branch.label} <ArrowUpRight className="h-4 w-4" /></a>}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
-      </Reveal>
-    </motion.article>
-  );
-}
-
-function Projects() {
-  const [open, setOpen] = useState<string | null>(null);
-  return (
-    <div className="cx-projects">
-      {top.map((p, i) => (
-        <ProjectCard key={p.slug} p={p} open={open === p.slug} delay={(i % 2) * 90} onToggle={() => setOpen(open === p.slug ? null : p.slug)} />
-      ))}
-    </div>
-  );
-}
 
 /* ---------------- the way into the 3D site ---------------- */
 
@@ -436,11 +392,9 @@ export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
             <Figure n={3} shown={TOP} inline />
             <Datasets />
 
-            <Heading id="cx-projects" note="Open a card for how it works and my part.">Six projects <em>worth your time</em></Heading>
+            <Heading id="cx-projects" note="Scroll and they come to you, one at a time. Click the front card for how it works.">Six projects <em>worth your time</em></Heading>
             <Figure n={4} shown={TOP} inline />
-            <div data-shape="">
-              <Projects />
-            </div>
+            <Reel projects={top} />
 
             <Gateway onSwitch={onSwitch} />
 
