@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { EffectComposer, Bloom } from '@react-three/postprocessing';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { EffectComposer, Bloom, ChromaticAberration, Noise, Vignette } from '@react-three/postprocessing';
+import { BlendFunction } from 'postprocessing';
 import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import * as THREE from 'three';
@@ -15,6 +16,16 @@ import * as THREE from 'three';
 export type ViewMode = 'crisp' | 'detailed';
 
 const N = 18000;
+
+/** Shared between the particles, the camera and the lens: how far the warp has gone. */
+const gfx = { warp: 0 };
+const REDUCED = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** The cold open plays once per visit, never when the gate is only the transition between views. */
+function shouldPlayIntro() {
+  if (REDUCED) return false;
+  try { return !sessionStorage.getItem('gate-intro'); } catch { return true; }
+}
+const INTRO = 3.2; // seconds
 
 const vert = /* glsl */ `
   attribute vec3 aIdle;
@@ -195,6 +206,7 @@ function Particles({ hover, warpTo, onWarpDone }: { hover: ViewMode | null; warp
       // let the shape settle for a moment, then warp
       const k = Math.min(1, Math.max(0, (t - warpStart.current - 0.35) / 1.0));
       u.uWarp.value = k;
+      gfx.warp = k;
       if (k >= 1 && !done.current) {
         done.current = true;
         onWarpDone();
@@ -226,6 +238,85 @@ function Stars() {
     <points geometry={geom}>
       <pointsMaterial size={0.06} color="#8ea2d6" transparent opacity={0.55} sizeAttenuation />
     </points>
+  );
+}
+
+/** The camera: a long push-in for the opening, a slow breath, a lean toward the view you hover, a wide lens on warp. */
+function CameraRig({ intro, hover }: { intro: boolean; hover: ViewMode | null }) {
+  const { camera } = useThree();
+  const lean = useRef(0);
+  useFrame((state) => {
+    const t = state.clock.getElapsedTime();
+    const k = intro ? Math.min(1, t / (INTRO - 0.4)) : 1;
+    const e = 1 - Math.pow(1 - k, 3);
+    lean.current += ((hover === 'crisp' ? -0.7 : hover === 'detailed' ? 0.7 : 0) - lean.current) * 0.03;
+    const breath = REDUCED ? 0 : 1;
+    camera.position.set(lean.current + Math.sin(t * 0.5) * 0.08 * breath, 0.4 + Math.sin(t * 0.8) * 0.06 * breath, 9.5 + (1 - e) * 16);
+    camera.lookAt(lean.current * 0.4, 0, 0);
+    const cam = camera as THREE.PerspectiveCamera;
+    // a dolly zoom on the way in, then a wide lens as the warp starts
+    cam.fov = 50 - (1 - e) * 22 + gfx.warp * 30;
+    cam.updateProjectionMatrix();
+  });
+  return null;
+}
+
+/** A thin anamorphic flare across the core, the way a film lens catches a bright light. */
+function Flare() {
+  const a = useRef<THREE.Mesh>(null);
+  const b = useRef<THREE.Mesh>(null);
+  useFrame((state) => {
+    const t = state.clock.getElapsedTime();
+    const o = (0.32 + Math.sin(t * 0.9) * 0.1) * (1 - gfx.warp);
+    if (a.current) { (a.current.material as THREE.MeshBasicMaterial).opacity = o; a.current.scale.x = 1 + Math.sin(t * 0.6) * 0.08 + gfx.warp * 2; }
+    if (b.current) (b.current.material as THREE.MeshBasicMaterial).opacity = o * 0.5;
+  });
+  return (
+    <group>
+      <mesh ref={a}><planeGeometry args={[10, 0.03]} /><meshBasicMaterial color="#7dd3fc" transparent blending={THREE.AdditiveBlending} depthWrite={false} /></mesh>
+      <mesh ref={b}><planeGeometry args={[7, 0.12]} /><meshBasicMaterial color="#a5f3fc" transparent blending={THREE.AdditiveBlending} depthWrite={false} /></mesh>
+    </group>
+  );
+}
+
+/** Grain, vignette and colour fringing; the fringing spikes during the warp. */
+function Lens() {
+  const ca = useMemo(() => new THREE.Vector2(), []);
+  useFrame(() => {
+    const o = 0.0007 + gfx.warp * 0.006;
+    ca.set(o, o * 0.6);
+  });
+  return (
+    <>
+      <ChromaticAberration offset={ca} radialModulation={false} modulationOffset={0} />
+      <Noise blendFunction={BlendFunction.MULTIPLY} opacity={0.22} />
+      <Vignette offset={0.25} darkness={0.8} />
+    </>
+  );
+}
+
+/** Viewfinder marks, REC and a running timecode. */
+function Viewfinder({ on }: { on: boolean }) {
+  const tc = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const t0 = performance.now();
+    const loop = (now: number) => {
+      const fr = Math.floor(((now - t0) / 1000) * 24);
+      if (tc.current) tc.current.textContent = [Math.floor(fr / 86400), Math.floor(fr / 1440) % 60, Math.floor(fr / 24) % 60, fr % 24].map((x) => String(x).padStart(2, '0')).join(':');
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <div className={`cine-vf gate-vf ${on ? 'on' : ''}`} aria-hidden>
+      <i className="tl" /><i className="tr" /><i className="bl" /><i className="br" />
+      <span className="rec">REC</span>
+      <span className="ch"><b>SCENE 00</b><br />ENTRANCE · TAKE 01</span>
+      <span ref={tc} className="tc" />
+      <span className="lens">ANAMORPHIC · 2.39 : 1</span>
+    </div>
   );
 }
 
@@ -267,6 +358,18 @@ export default function Gate({
 }) {
   const [hover, setHover] = useState<ViewMode | null>(null);
   const [shown, setShown] = useState(false);
+  // the cold open: black slit, a credit line, the camera pushing in from far away
+  const [intro, setIntro] = useState(() => interactive && shouldPlayIntro());
+  const [introOn] = useState(intro);
+  useEffect(() => {
+    if (!intro) return;
+    try { sessionStorage.setItem('gate-intro', '1'); } catch { /* private mode */ }
+    const t = window.setTimeout(() => setIntro(false), INTRO * 1000);
+    const skip = () => setIntro(false);
+    window.addEventListener('keydown', skip);
+    return () => { window.clearTimeout(t); window.removeEventListener('keydown', skip); };
+  }, [intro]);
+  const delay = introOn ? INTRO - 0.5 : 0;
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true));
     return () => cancelAnimationFrame(id);
@@ -278,31 +381,51 @@ export default function Gate({
   ];
 
   return (
-    <div className={`gate ${shown && !fading ? 'in' : ''} ${warpTo ? 'warping' : ''}`} aria-hidden={!interactive}>
+    <div className={`gate ${shown && !fading ? 'in' : ''} ${warpTo ? 'warping' : ''} ${intro ? 'intro' : ''}`} aria-hidden={!interactive}>
       <Canvas camera={{ position: [0, 0.4, 9.5], fov: 50 }} dpr={[1, 1.75]} gl={{ antialias: false, powerPreference: 'high-performance' }}>
         <color attach="background" args={['#05060c']} />
+        <CameraRig intro={introOn} hover={hover} />
         <Stars />
+        <Flare />
         <Particles hover={hover} warpTo={warpTo} onWarpDone={onWarpDone} />
         <EffectComposer>
           <Bloom intensity={1.25} luminanceThreshold={0.12} luminanceSmoothing={0.35} mipmapBlur />
+          <Lens />
         </EffectComposer>
       </Canvas>
 
+      {/* letterbox: closed to a slit for the opening, closing again on warp */}
+      <div className="gate-bar top" aria-hidden />
+      <div className="gate-bar bottom" aria-hidden />
+      {introOn && (
+        <div className="gate-credit" aria-hidden>
+          <span>VIT Chennai · 2026</span>
+          <b>A portfolio in two cuts</b>
+        </div>
+      )}
+      {intro && <button className="gate-skip" onClick={() => setIntro(false)}>Skip intro</button>}
+      {interactive && <Viewfinder on={!intro && !warpTo} />}
+      {warpTo && (
+        <div className="cine-card gate-card" aria-hidden>
+          <div><b>{warpTo === 'crisp' ? 'Crisp' : 'Detailed'}</b><span>{warpTo === 'crisp' ? 'The two-minute cut' : 'The full journey'}</span></div>
+        </div>
+      )}
+
       {interactive && (
         <div className="gate-ui">
-          <motion.header initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.8 }} className="gate-head">
+          <motion.header initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: delay + 0.2, duration: 0.8 }} className="gate-head">
             <p className="gate-eyebrow">CSE (AI &amp; ML) · VIT Chennai</p>
             <h1 className="gate-name">Sudarsan <span>Ravichandran</span></h1>
             <p className="gate-tag">I build AI that learns from <em>its mistakes.</em></p>
           </motion.header>
 
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.55, duration: 1 }} className={`gate-choices ${hover ? 'has-' + hover : ''}`} role="group" aria-label="Choose a view">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: delay + 0.55, duration: 1 }} className={`gate-choices ${hover ? 'has-' + hover : ''}`} role="group" aria-label="Choose a view">
             {choices.map((c, i) => (
               <motion.button
                 key={c.id}
                 initial={{ opacity: 0, x: i === 0 ? -40 : 40 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.6 + i * 0.1, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ delay: delay + 0.6 + i * 0.1, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
                 className={`gate-choice ${c.id} ${hover === c.id ? 'on' : ''}`}
                 onPointerEnter={() => setHover(c.id)}
                 onPointerLeave={() => setHover(null)}

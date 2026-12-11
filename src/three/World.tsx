@@ -152,13 +152,13 @@ function FilmLayer({ reduced }: { reduced: boolean }) {
     const a = reduced ? 0 : cine.away;
     const o = (0.0006 + Math.min(0.003, cine.vel * 0.002)) * a;
     ca.set(o, o * 0.6);
-    if (noise.current) noise.current.blendMode.opacity.value = 0.45 * a;
+    if (noise.current) noise.current.blendMode.opacity.value = 0.22 * a;
     if (vig.current) vig.current.darkness = 0.75 * a;
   });
   return (
     <>
       <ChromaticAberration offset={ca} radialModulation={false} modulationOffset={0} />
-      <Noise ref={noise} premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0} />
+      <Noise ref={noise} blendFunction={BlendFunction.MULTIPLY} opacity={0} />
       <Vignette ref={vig} offset={0.25} darkness={0} />
     </>
   );
