@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom, ChromaticAberration, Noise, Vignette } from '@react-three/postprocessing';
 import { BlendFunction } from 'postprocessing';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import * as THREE from 'three';
 
@@ -26,6 +26,12 @@ function shouldPlayIntro() {
   try { return !sessionStorage.getItem('gate-intro'); } catch { return true; }
 }
 const INTRO = 3.2; // seconds
+/** The Blender film (public/intro): plays instead of the code cold open when the connection can carry it. */
+function filmOK() {
+  if (REDUCED) return false;
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType ?? '')));
+}
 
 const vert = /* glsl */ `
   attribute vec3 aIdle;
@@ -359,8 +365,13 @@ export default function Gate({
   const [hover, setHover] = useState<ViewMode | null>(null);
   const [shown, setShown] = useState(false);
   // the cold open: black slit, a credit line, the camera pushing in from far away
-  const [intro, setIntro] = useState(() => interactive && shouldPlayIntro());
+  // first visit: the Blender film if it can play, else the code cold open
+  const [film, setFilm] = useState(() => interactive && shouldPlayIntro() && filmOK());
+  const [intro, setIntro] = useState(() => interactive && !film && shouldPlayIntro());
   const [introOn] = useState(intro);
+  useEffect(() => {
+    if (film) try { sessionStorage.setItem('gate-intro', '1'); } catch { /* private mode */ }
+  }, [film]);
   useEffect(() => {
     if (!intro) return;
     try { sessionStorage.setItem('gate-intro', '1'); } catch { /* private mode */ }
@@ -404,14 +415,15 @@ export default function Gate({
         </div>
       )}
       {intro && <button className="gate-skip" onClick={() => setIntro(false)}>Skip intro</button>}
-      {interactive && <Viewfinder on={!intro && !warpTo} />}
+      {interactive && <Viewfinder on={!intro && !film && !warpTo} />}
+      <AnimatePresence>{film && <Film key="film" onEnd={() => setFilm(false)} />}</AnimatePresence>
       {warpTo && (
         <div className="cine-card gate-card" aria-hidden>
           <div><b>{warpTo === 'crisp' ? 'Crisp' : 'Detailed'}</b><span>{warpTo === 'crisp' ? 'The two-minute cut' : 'The full journey'}</span></div>
         </div>
       )}
 
-      {interactive && (
+      {interactive && !film && (
         <div className="gate-ui">
           <motion.header initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: delay + 0.2, duration: 0.8 }} className="gate-head">
             <p className="gate-eyebrow">CSE (AI &amp; ML) · VIT Chennai</p>
@@ -449,3 +461,37 @@ export default function Gate({
     </div>
   );
 }
+
+/**
+ * "Forged": an 8-second film rendered in Blender. Chrome shards slam into the name behind a molten
+ * sweep, then a cyan dissolve shatters it into the particles of this gate's core, landing on the live
+ * camera so the film fades into the real scene.
+ * Ends on its own, on a key, on Skip, or if it cannot start in time.
+ */
+function Film({ onEnd }: { onEnd: () => void }) {
+  const v = useRef<HTMLVideoElement>(null);
+  const done = useRef(false);
+  const end = useRef(onEnd);
+  end.current = onEnd;
+    useEffect(() => {
+    const finish = () => { if (!done.current) { done.current = true; end.current(); } };
+    const stall = window.setTimeout(() => { if (!v.current || v.current.currentTime < 0.05) finish(); }, 2500);
+    const cap = window.setTimeout(finish, 12000);
+    const key = () => finish();
+    window.addEventListener('keydown', key);
+    v.current?.play().catch(finish);
+    return () => { window.clearTimeout(stall); window.clearTimeout(cap); window.removeEventListener('keydown', key); };
+  }, []);
+  const base = `${import.meta.env.BASE_URL}intro/forge`;
+  const finish = () => { if (!done.current) { done.current = true; onEnd(); } };
+  return (
+    <motion.div className="gate-film" initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease: [0.4, 0, 0.2, 1] }}>
+      <video ref={v} muted playsInline autoPlay preload="auto" onEnded={finish} onError={finish} aria-hidden>
+        <source src={`${base}.webm`} type="video/webm" />
+        <source src={`${base}.mp4`} type="video/mp4" />
+      </video>
+      <button className="gate-skip" onClick={finish}>Skip intro</button>
+    </motion.div>
+  );
+}
+
