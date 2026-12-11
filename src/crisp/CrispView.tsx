@@ -1,19 +1,19 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, ChevronDown, Database, Github, Globe, Linkedin, Mail, Plus, Trophy } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Award, BookOpen, ChevronDown, Database, Github, Linkedin, Mail, Trophy } from 'lucide-react';
 import { TunnelPreview } from './QuantumTunnel';
-import { Figure, FIGURES } from './Figures';
+import { Figure } from './Figures';
 import Reel from './Reel';
-import { Scramble, SplitField, useSpotlight } from './Lively';
-import { DATASET, DATASET2, domainById, EMAIL, HACKATHON, INTERN_AREAS, LINKS, PEOPLE, PROJECTS, PUBLICATION, type Project } from '../data/projects';
+import { SplitField, useSpotlight } from './Lively';
+import type { Cine } from './Scenes';
+import { DATASET, DATASET2, EMAIL, HACKATHON, INTERN_AREAS, LINKS, PEOPLE, PROJECTS, PUBLICATION } from '../data/projects';
 
 /*
- * The crisp view: a one-minute read. A sticky profile column on the left, and on the right:
- * proof tiles, what I want to do next (internship areas that open to their repos), research,
- * datasets in one tabbed card, and six projects that open in place. Beside them, the profile
- * column shows one small technical figure per section: how that piece of the work behaves.
+ * The crisp view, as a short film: one 3D stage fixed behind the page, and six chapters scrolled
+ * over it. Each chapter has its own camera move and one number that follows the scroll.
  */
 
+const CineStageLazy = lazy(() => import('./Scenes').then((m) => ({ default: m.CineStage })));
 const img = (file: string) => `${import.meta.env.BASE_URL}work/${file}`;
 const TOP = ['glass-armor', 'choketap', 'graderag', 'aegis', 'spatialauth', 'hydrofuse'];
 const top = TOP.map((s) => PROJECTS.find((p) => p.slug === s)!).filter(Boolean);
@@ -35,13 +35,6 @@ const WINS = [
   { value: '2', label: 'Kaggle datasets', sub: 'Both with a DOI' },
 ];
 
-const SECTIONS = [
-  { id: 'cx-highlights', label: 'Highlights' },
-  { id: 'cx-hire', label: 'Open to' },
-  { id: 'cx-research', label: 'Research' },
-  { id: 'cx-datasets', label: 'Datasets' },
-  { id: 'cx-projects', label: 'Projects' },
-];
 
 
 /** Fades in once, the first time it scrolls into view. Never moves after that. */
@@ -90,34 +83,7 @@ function Heading({ id, children, note }: { id: string; children: ReactNode; note
   );
 }
 
-/** Counts up to a number the first time it scrolls into view. */
-function Count({ to, decimals = 0, prefix = '', suffix = '' }: { to: number; decimals?: number; prefix?: string; suffix?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    if (!ref.current) return;
-    let raf = 0;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      const t0 = performance.now();
-      const tick = (t: number) => {
-        const k = Math.min(1, (t - t0) / 1400);
-        setV(to * (1 - Math.pow(1 - k, 3)));
-        if (k < 1) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    });
-    io.observe(ref.current);
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [to]);
-  return <span ref={ref}>{prefix}{v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</span>;
-}
 
-/** Three rings turning in 3D: the way into the detailed view. */
 function Portal() {
   return (
     <span className="cx-portal-rings small" aria-hidden>
@@ -193,63 +159,6 @@ function Areas() {
   );
 }
 
-/* ---------------- datasets: one card, two tabs ---------------- */
-
-const DS = [
-  {
-    id: 'isic', tab: 'ISIC 2019', title: 'ISIC 2019, leakage-free', sub: 'Skin-cancer images',
-    doi: '10.34740/kaggle/dsv/20910302', body: 'Many ISIC photos show the same lesion twice, so a random split leaks. This version splits by lesion, cleans every image and resizes it to 224 × 224.',
-    nums: [{ to: 25331, label: 'images, 8 classes' }, { text: '0', label: 'lesions shared across splits' }],
-    split: '0.3 GB, down from 9.1 GB',
-    parts: [{ label: 'train', n: 20308 }, { label: 'val', n: 2448 }, { label: 'test', n: 2575 }], per: 50, unit: '50 images',
-    links: [{ label: 'View on Kaggle', href: DATASET.url }],
-  },
-  {
-    id: 'ixi', tab: 'IXI brain MRI', title: DATASET2.short, sub: 'Preprocessed for brain-age models',
-    doi: DATASET2.doiLabel, body: 'T1 scans from the public IXI collection, skull-stripped and registered to one template, with age, sex, site and scanner in one labels file. They are the scans from my iAudit fairness audit.',
-    nums: [{ to: 492, label: 'scans, one per person' }, { text: '1 mm', label: 'MNI152 space, 182 × 218 × 182' }],
-    split: `split by subject · ${DATASET2.licence}`,
-    parts: [{ label: 'train', n: 393 }, { label: 'val', n: 49 }, { label: 'test', n: 50 }], per: 1, unit: 'one scan',
-    links: [{ label: 'View on Kaggle', href: DATASET2.url }, { label: 'Starter notebook', href: DATASET2.notebook }],
-  },
-] as const;
-
-function Datasets() {
-  const [tab, setTab] = useState(0);
-  const d = DS[tab];
-  return (
-    <Reveal as="article" className="cx-card cx-spot cx-ds" shape>
-      <div className="cx-tabs" role="tablist" aria-label="Datasets">
-        {DS.map((x, i) => (
-          <button key={x.id} role="tab" aria-selected={tab === i} aria-controls="cx-ds-panel" onClick={() => setTab(i)}>
-            {tab === i && <motion.span layoutId="cx-tab" className="cx-tab-pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
-            <span>{x.tab}</span>
-          </button>
-        ))}
-      </div>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={d.id} id="cx-ds-panel" role="tabpanel" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease: EASE }}>
-          <div className="cx-mono cx-k">DOI {d.doi}</div>
-          <h3>{d.title} <small>{d.sub}</small></h3>
-          <p>{d.body}</p>
-          <div className="cx-nums two">
-            {d.nums.map((n) => (
-              <div key={n.label}><b>{'to' in n ? <Count to={n.to} /> : n.text}</b><span>{n.label}</span></div>
-            ))}
-          </div>
-          <SplitField parts={d.parts.map((x, i) => ({ ...x, color: ['#22d3ee', '#7dd3fc', '#94a3b8'][i] }))} per={d.per} unit={d.unit} />
-          <p className="cx-mono cx-dim">{d.split}</p>
-          <div className="cx-links">
-            {d.links.map((l) => <a key={l.href} className="cx-text-link" href={l.href} target="_blank" rel="noreferrer">{l.label} <ArrowUpRight className="h-4 w-4" /></a>)}
-          </div>
-        </motion.div>
-      </AnimatePresence>
-    </Reveal>
-  );
-}
-
-/* ---------------- projects that open in place ---------------- */
-
 /* ---------------- the way into the 3D site ---------------- */
 
 type Switch = (m: 'detailed' | 'gate', from?: { x: number; y: number }) => void;
@@ -282,151 +191,183 @@ function Gateway({ onSwitch }: { onSwitch: Switch }) {
 
 /* ---------------- page ---------------- */
 
+const CHAPTERS = [
+  { id: 'cx-top', label: 'Intro' },
+  { id: 'cx-agents', label: 'Agents' },
+  { id: 'cx-research', label: 'Research' },
+  { id: 'cx-data', label: 'Data' },
+  { id: 'cx-projects', label: 'Projects' },
+  { id: 'cx-hire', label: 'Next' },
+];
+const by = (slug: string) => PROJECTS.find((p) => p.slug === slug)!;
+const STILL = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A number that follows the scroll position through its chapter, instead of counting on a timer. */
+function Scrub({ from = 0, to, p, decimals = 0, suffix = '' }: { from?: number; to: number; p: number; decimals?: number; suffix?: string }) {
+  const k = STILL ? 1 : Math.min(1, Math.max(0, (p - 0.08) / 0.5));
+  const v = from + (to - from) * (1 - Math.pow(1 - k, 3));
+  return <span className="cx-scrub">{v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</span>;
+}
+
+function Chapter({ id, n, kicker, title, children, tall = true, figure }: { id: string; n: number; kicker: string; title: ReactNode; children: ReactNode; tall?: boolean; figure?: number }) {
+  return (
+    <section id={id} className={`cx-ch ${tall ? 'tall' : ''}`}>
+      <div className="cx-ch-pin">
+        <div className="cx-ch-copy">
+          <p className="cx-ch-kicker cx-mono"><b>{String(n).padStart(2, '0')}</b><i />{kicker}</p>
+          <Heading id={`${id}-h`}>{title}</Heading>
+          {children}
+        </div>
+        {STILL && figure !== undefined && <Figure n={figure} shown={TOP} />}
+      </div>
+    </section>
+  );
+}
+
 export default function CrispView({ onSwitch }: { onSwitch: Switch }) {
-  const [sup, mentor] = PEOPLE;
+  const [sup] = PEOPLE;
   const bar = useRef<HTMLDivElement>(null);
-  const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState(0);
+  const [prog, setProg] = useState<number[]>(CHAPTERS.map(() => 0));
+  const cine = useRef<Cine>({ chapter: 0, p: 0, dim: 0 });
   const root = useRef<HTMLDivElement>(null);
   useSpotlight(root);
   useEffect(() => {
+    let raf = 0;
     const on = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
+      raf = 0;
+      const vh = window.innerHeight;
+      const max = document.documentElement.scrollHeight - vh;
       bar.current?.style.setProperty('--p', String(max > 0 ? window.scrollY / max : 0));
-      setScrolled(window.scrollY > 420);
       let now = 0;
-      SECTIONS.forEach((sec, i) => {
-        const el = document.getElementById(sec.id);
-        if (el && el.getBoundingClientRect().top < window.innerHeight * 0.3) now = i;
+      const ps = CHAPTERS.map((c, i) => {
+        const el = document.getElementById(c.id);
+        if (!el) return 0;
+        const r = el.getBoundingClientRect();
+        if (r.top < vh * 0.5) now = i;
+        return Math.min(1, Math.max(0, (vh * 0.6 - r.top) / Math.max(1, r.height)));
       });
       setActive(now);
+      setProg(ps);
+      // projects and the closing chapter play over a dimmed stage
+      cine.current = { chapter: now, p: ps[now], dim: now === 4 ? 0.72 : now === 5 ? 0.55 : 0 };
     };
+    const req = () => { if (!raf) raf = requestAnimationFrame(on); };
     on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
+    window.addEventListener('scroll', req, { passive: true });
+    window.addEventListener('resize', req);
+    return () => { window.removeEventListener('scroll', req); window.removeEventListener('resize', req); cancelAnimationFrame(raf); };
   }, []);
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="crisp" ref={root}>
+      <div className="crisp cine" ref={root}>
+        {!STILL && <Suspense fallback={null}><CineStageLazy cine={cine} shown={TOP} /></Suspense>}
         <div ref={bar} className="cx-progress" aria-hidden />
 
-        <button className={`cx-portal ${scrolled ? 'show' : ''}`} onClick={(e) => onSwitch('detailed', centre(e.currentTarget.querySelector('.cx-portal-rings') ?? e.currentTarget))} aria-label="Open the full 3D view">
-          <Portal />
-          <span><b>Full 3D view</b>all {PROJECTS.length} projects</span>
-        </button>
-
-        <div className="cx-page">
-          {/* -------- profile column -------- */}
-          <aside className="cx-profile">
-            <div className="cx-profile-inner">
-              <img className="cx-photo" src={img('sudarsan-color.webp')} alt="Sudarsan Ravichandran" width={560} height={560} />
-              <p className="cx-eyebrow">CSE (AI &amp; ML) · VIT Chennai</p>
-              <h1 className="cx-name">Sudarsan<br /><span>Ravichandran</span></h1>
-              <p className="cx-pitch">I build AI that learns from <em>its mistakes</em>, and the guardrails that keep it safe.</p>
-              <button className="cx-open" onClick={() => go('cx-hire')}>
-                <span className="cx-open-dot" aria-hidden />
-                Open to internships · AI safety, security, data
-              </button>
-              <ul className="cx-social">
-                {SOCIAL.map((s) => (
-                  <li key={s.label}>
-                    <a href={s.href} target="_blank" rel="noreferrer" title={s.label}><s.icon className="h-4 w-4" /><span>{s.label}</span></a>
-                  </li>
-                ))}
-              </ul>
-              {/* the figure for the section you are reading; its dots are the section menu */}
-              <nav className="cx-nav" aria-label="Sections">
-                {SECTIONS.map((sec, i) => (
-                  <a key={sec.id} href={`#${sec.id}`} className={i === active ? 'on' : ''} onClick={(e) => { e.preventDefault(); go(sec.id); }}>
-                    <span className="cx-nav-n">{String(i + 1).padStart(2, '0')}</span>
-                    <span className="cx-nav-t">{sec.label}</span>
-                    <i aria-hidden />
-                  </a>
-                ))}
-              </nav>
-              <div className="cx-grow" />
-              <button className="cx-back-link" onClick={() => onSwitch('gate')}><ArrowLeft className="h-3.5 w-3.5" /> Back to the start</button>
-            </div>
-          </aside>
-
-          {/* -------- content column -------- */}
-          <main className="cx-content">
-            <section id="cx-highlights" aria-label="Highlights" className="cx-wins" data-shape="">
-              {WINS.map((w, i) => (
-                <Reveal key={w.label} className={`cx-win cx-spot ${w.gold ? 'gold' : ''}`} delay={i * 60}>
-                  <b><Scramble text={w.value} delay={i * 90} /></b>
-                  <span>{w.label}</span>
-                  <small>{w.sub}</small>
-                </Reveal>
-              ))}
-            </section>
-            <Figure n={0} shown={TOP} />
-
-            <Heading id="cx-hire" note="Click an area to see the work behind it.">Open to internships</Heading>
-            <Figure n={1} shown={TOP} />
-            <Reveal className="cx-hire" shape>
-              <Areas />
-              <a className="cx-mail" href={`mailto:${EMAIL}`}>
-                <Mail className="h-4 w-4" aria-hidden />
-                <span>{EMAIL}</span>
-                <ArrowUpRight className="h-4 w-4" aria-hidden />
+        {/* -------- top bar: who, where you are, the way into the 3D tour -------- */}
+        <header className="cx-bar">
+          <button className="cx-bar-name" onClick={() => onSwitch('gate')} title="Back to the start">
+            <img src={img('sudarsan-color.webp')} alt="" width={28} height={28} />
+            <span>Sudarsan R.</span>
+          </button>
+          <nav className="cx-bar-nav" aria-label="Chapters">
+            {CHAPTERS.map((c, i) => (
+              <a key={c.id} href={`#${c.id}`} className={i === active ? 'on' : ''} onClick={(e) => { e.preventDefault(); go(c.id); }}>
+                <b>{String(i).padStart(2, '0')}</b><span>{c.label}</span>
               </a>
-            </Reveal>
+            ))}
+          </nav>
+          <button className="cx-bar-3d" onClick={(e) => onSwitch('detailed', centre(e.currentTarget))}><Portal /> <span>Full 3D</span></button>
+        </header>
 
-            <Heading id="cx-research">Research <em>&amp; recognition</em></Heading>
-            <Figure n={2} shown={TOP} />
-            <div className="cx-bento">
-              <Reveal as="article" className="cx-card cx-spot wide" shape>
-                <div className="cx-mono cx-k">Research internship · NIT Trichy · May to July 2026</div>
-                <h3>GradeRAG <small>RAG that remembers its wrong answers</small></h3>
-                <p>Every wrong answer goes into a Mistake Knowledge Graph and comes back as a warning on similar questions. Rated <b>Excellent</b>; paper under review.</p>
-                <div className="cx-compare" aria-label="Exact match on HotpotQA: 58 percent with standard RAG, 87.5 percent with GradeRAG">
-                  <div><span>Standard RAG</span><i style={{ ['--w' as string]: '58%' }} /><b>58.0%</b></div>
-                  <div className="mine"><span>GradeRAG</span><i style={{ ['--w' as string]: '87.5%' }}><em className="cx-gain" style={{ ['--from' as string]: `${(58 / 87.5) * 100}%` }}><span>+29.5</span></em></i><b><Count to={87.5} decimals={1} suffix="%" /></b></div>
-                </div>
-                <p className="cx-mono cx-dim">+29.5 points exact match · 5 of 6 model–dataset pairs improved · 3 LLMs</p>
-                <p className="cx-people-line">Supervised by <b>{sup.name}</b> · mentored by <b>{mentor.name}</b></p>
-              </Reveal>
-
-              <Reveal as="article" className="cx-card cx-spot cx-hack" shape style={{ ['--c' as string]: '#fbbf24' }}>
-                <div className="cx-mono cx-k">Hackathons</div>
-                <ol className="cx-steps">
-                  <li className="gold"><Trophy className="h-4 w-4" /><div><b>Winner · {HACKATHON.name}</b><span>spatialAuth: I built the ML login backend</span></div></li>
-                  <li><Award className="h-4 w-4" /><div><b>Finalist · ET AI Hackathon 2026</b><span>Aegis AI: I owned Fraud Shield</span></div></li>
-                  <li><Globe className="h-4 w-4" /><div><b>Selected · Junction, Europe</b><span>Hand-picked from a global pool</span></div></li>
-                </ol>
-              </Reveal>
-
-              <Reveal as="article" className="cx-card cx-spot cx-pub" shape delay={90}>
-                <div className="cx-mono cx-k">IEEE publication · 2026</div>
-                <h3 className="sm">{PUBLICATION.title}</h3>
-                <svg className="cx-band" viewBox="0 0 300 70" aria-hidden>
-                  <path d="M0 22 H70 C95 22 95 6 110 6 C140 6 150 40 300 40" /><path d="M0 22 H70 C95 22 95 36 110 36 C140 36 150 66 300 66" className="v" />
-                  <circle r="3.5"><animateMotion dur="2.6s" repeatCount="indefinite" path="M0 26 H70 L112 12 C140 12 150 44 300 44" /></circle>
-                  <circle r="3.5"><animateMotion dur="2.6s" begin="1.3s" repeatCount="indefinite" path="M0 26 H70 L112 12 C140 12 150 44 300 44" /></circle>
-                </svg>
-                <a className="cx-text-link" href={PUBLICATION.url} target="_blank" rel="noreferrer">Read on IEEE Xplore <ArrowUpRight className="h-4 w-4" /></a>
-              </Reveal>
+        <main className="cx-main">
+          {/* -------- 00 hero -------- */}
+          <section id="cx-top" className="cx-hero">
+            <div className="cx-hero-copy">
+              <p className="cx-eyebrow">CSE (AI &amp; ML) · VIT Chennai</p>
+              <h1 className="cx-hero-name" aria-label="Sudarsan Ravichandran">
+                {'Sudarsan'.split('').map((c, i) => <span key={i} style={{ ['--i' as string]: i }}>{c}</span>)}
+                <br />
+                <em>{'Ravichandran'.split('').map((c, i) => <span key={i} style={{ ['--i' as string]: i + 9 }}>{c}</span>)}</em>
+              </h1>
+              <p className="cx-hero-pitch">I build AI that learns from <em>its mistakes</em>, and the guardrails that keep it safe.</p>
+              <div className="cx-hero-cta">
+                <button className="cx-open" onClick={() => go('cx-hire')}><span className="cx-open-dot" aria-hidden />Open to internships</button>
+                <ul className="cx-social">
+                  {SOCIAL.map((x) => (
+                    <li key={x.label}><a href={x.href} target="_blank" rel="noreferrer" title={x.label}><x.icon className="h-4 w-4" /><span>{x.label}</span></a></li>
+                  ))}
+                </ul>
+              </div>
             </div>
+            <div className="cx-ticker" aria-label="Highlights">
+              <div className="cx-ticker-row">
+                {[0, 1].map((k) => (
+                  <ul key={k} aria-hidden={k === 1}>
+                    {WINS.map((w) => <li key={w.label} className={w.gold ? 'gold' : ''}><b>{w.value}</b><span>{w.label}</span><small>{w.sub}</small></li>)}
+                  </ul>
+                ))}
+              </div>
+            </div>
+            <span className="cx-hero-scroll cx-mono" aria-hidden>scroll</span>
+          </section>
 
-            <Heading id="cx-datasets">Open datasets <em>on Kaggle</em></Heading>
-            <Figure n={3} shown={TOP} />
-            <Datasets />
+          {/* -------- 01 agents -------- */}
+          <Chapter id="cx-agents" n={1} kicker="Agent safety" title={<>Every tool call <em>passes three checks</em></>} figure={1}>
+            <div className="cx-big"><b><Scrub from={9.99} to={0.06} p={prog[1]} decimals={2} suffix=" ms" /></b><span>to stop a call outside its scope, before it runs. That is Choketap.</span></div>
+            <ul className="cx-chips">
+              {['choketap', 'sentinelmind', 'engram', 'aegis'].map((sl) => { const q = by(sl); return <li key={sl}><a className="cx-spot" href={q.repo} target="_blank" rel="noreferrer"><b>{q.name}</b><span>{q.tagline}</span><ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></a></li>; })}
+            </ul>
+          </Chapter>
 
-            <Heading id="cx-projects" note="Scroll and they come to you, one at a time. Click the front card for how it works.">Six projects <em>worth your time</em></Heading>
-            <Figure n={4} shown={TOP} />
+          {/* -------- 02 research -------- */}
+          <Chapter id="cx-research" n={2} kicker="Research · NIT Trichy" title={<>RAG that <em>remembers its wrong answers</em></>} figure={2}>
+            <div className="cx-big"><b><Scrub from={58} to={87.5} p={prog[2]} decimals={1} suffix="%" /></b><span>exact match on HotpotQA with GradeRAG, up from 58.0% with standard RAG. Rated Excellent; supervised by {sup.name}.</span></div>
+            <ul className="cx-chips row">
+              <li><a className="cx-spot" href={by('graderag').repo} target="_blank" rel="noreferrer"><b>GradeRAG</b><span>paper under review</span><ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></a></li>
+              <li><a className="cx-spot" href={PUBLICATION.url} target="_blank" rel="noreferrer"><b>IEEE paper</b><span>Schottky TFETs, 2026</span><ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></a></li>
+              <li className="gold"><a className="cx-spot" href={by('spatialauth').repo} target="_blank" rel="noreferrer"><b><Trophy className="mr-1 inline h-3.5 w-3.5" />Winner</b><span>{HACKATHON.name}</span><ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></a></li>
+            </ul>
+          </Chapter>
+
+          {/* -------- 03 data -------- */}
+          <Chapter id="cx-data" n={3} kicker="Open data on Kaggle" title={<>A skin-cancer dataset <em>that doesn’t leak</em></>} figure={3}>
+            <div className="cx-big"><b><Scrub to={25331} p={prog[3]} /></b><span>ISIC 2019 images, split by lesion so no lesion is in both train and test. 0 shared.</span></div>
+            <SplitField parts={[{ label: 'train', n: 20308, color: '#22d3ee' }, { label: 'val', n: 2448, color: '#7dd3fc' }, { label: 'test', n: 2575, color: '#94a3b8' }]} per={50} unit="50 images" />
+            <ul className="cx-chips row">
+              <li><a className="cx-spot" href={DATASET.url} target="_blank" rel="noreferrer"><b>ISIC 2019, leakage-free</b><span>DOI 10.34740/kaggle/dsv/20910302</span><ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></a></li>
+              <li><a className="cx-spot" href={DATASET2.url} target="_blank" rel="noreferrer"><b>{DATASET2.short}</b><span>492 scans, preprocessed for brain-age models</span><ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></a></li>
+            </ul>
+          </Chapter>
+
+          {/* -------- 04 projects -------- */}
+          <section id="cx-projects" className="cx-ch-projects">
+            <div className="cx-ch-copy">
+              <p className="cx-ch-kicker cx-mono"><b>04</b><i />Six of {PROJECTS.length} projects</p>
+              <Heading id="cx-projects-h" note="Scroll, and they come to you one at a time.">The work <em>up close</em></Heading>
+            </div>
             <Reel projects={top} />
+          </section>
 
+          {/* -------- 05 next -------- */}
+          <section id="cx-hire" className="cx-ch-next">
+            <div className="cx-ch-copy">
+              <p className="cx-ch-kicker cx-mono"><b>05</b><i />What’s next</p>
+              <Heading id="cx-hire-h" note="Click an area for the work behind it.">Open to <em>internships</em></Heading>
+            </div>
+            <Reveal className="cx-hire">
+              <Areas />
+              <a className="cx-mail" href={`mailto:${EMAIL}`}><Mail className="h-4 w-4" aria-hidden /><span>{EMAIL}</span><ArrowUpRight className="h-4 w-4" aria-hidden /></a>
+            </Reveal>
             <Gateway onSwitch={onSwitch} />
-
             <footer className="cx-foot cx-mono cx-dim">
               <span>© 2026 Sudarsan Ravichandran</span>
               <span><Award className="mr-1 inline h-3.5 w-3.5" />OCI Generative AI and Data Science Professional</span>
             </footer>
-          </main>
-        </div>
+          </section>
+        </main>
       </div>
     </MotionConfig>
   );

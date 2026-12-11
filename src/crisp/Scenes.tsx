@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { createRoot, type Root } from 'react-dom/client';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Edges } from '@react-three/drei';
-import { EffectComposer, Bloom } from '@react-three/postprocessing';
+import { EffectComposer, Bloom, Vignette, Noise, ChromaticAberration } from '@react-three/postprocessing';
+import { BlendFunction } from 'postprocessing';
 import * as THREE from 'three';
 import { DOMAINS, PROJECTS } from '../data/projects';
 
@@ -45,6 +46,11 @@ function Label({ at, children, tone = '', refEl }: { at: [number, number, number
   useEffect(() => { el.className = `s3-label ${tone}`; root.current?.render(children); });
   useFrame(() => {
     if (!g.current) return;
+    // hide labels whose scene is not on stage
+    let o: THREE.Object3D | null = g.current, shown = true;
+    while (o) { if (!o.visible) { shown = false; break; } o = o.parent; }
+    el.style.display = shown ? '' : 'none';
+    if (!shown) return;
     g.current.getWorldPosition(v3).project(camera);
     el.style.transform = `translate(${((v3.x + 1) / 2) * size.width}px, ${((1 - v3.y) / 2) * size.height}px) translate(-50%, -50%)`;
   });
@@ -495,5 +501,113 @@ export default function Scene3D({ n, shown }: { n: number; shown: string[] }) {
       </Overlay.Provider>
       <div ref={setHost} className="s3-labels" aria-hidden />
     </div>
+  );
+}
+
+/* ================= the cinematic stage: one canvas behind the whole page ================= */
+
+/** What the page tells the stage on every scroll: which chapter, how far through it, and how dim. */
+export type Cine = { chapter: number; p: number; dim: number };
+
+/** One camera move per chapter: from → to as you scroll through it. */
+const SHOTS: { from: [number, number, number]; to: [number, number, number]; scene: number }[] = [
+  { from: [0, 2.6, 13], to: [1.2, 0.2, 7.4], scene: 0 }, // hero: the loop, a slow push in
+  { from: [-4.5, 1.2, 8.5], to: [2.2, 0.5, 7.0], scene: 1 }, // agents: track along the gates
+  { from: [3.5, 3.2, 9.5], to: [-1.2, 0.4, 6.6], scene: 2 }, // research: crane down into the graph
+  { from: [0, 4.5, 9.0], to: [0.6, 0.6, 7.0], scene: 3 }, // data: look down, then level out
+  { from: [0, 1, 10], to: [0, 0.6, 8.5], scene: 4 }, // projects
+  { from: [0, 1.5, 12], to: [0, 0.4, 9.5], scene: 0 }, // what's next
+];
+const sm = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+
+function CineRig({ cine, onScene }: { cine: React.MutableRefObject<Cine>; onScene: (n: number) => void }) {
+  const { camera, pointer, size, clock } = useThree();
+  const cur = useRef(new THREE.Vector3(0, 3, 18));
+  const look = useRef(new THREE.Vector3());
+  const shown = useRef(-1);
+  const groups = useThree((s) => s.scene);
+  useFrame((_, dt) => {
+    const c = cine.current;
+    const shot = SHOTS[Math.min(SHOTS.length - 1, c.chapter)];
+    if (shot.scene !== shown.current) { shown.current = shot.scene; onScene(shot.scene); }
+    const k = sm(c.p);
+    const intro = sm(clock.elapsedTime / 2.6); // the opening push-in
+    const aspect = size.width / size.height;
+    const pull = Math.min(2.1, Math.max(1, 1.5 / aspect)); // narrow screens: stand further back
+    const tx = (shot.from[0] + (shot.to[0] - shot.from[0]) * k) + pointer.x * 0.7;
+    const ty = (shot.from[1] + (shot.to[1] - shot.from[1]) * k) + pointer.y * 0.45;
+    const tz = (shot.from[2] + (shot.to[2] - shot.from[2]) * k) * pull + (1 - intro) * 9;
+    cur.current.lerp(new THREE.Vector3(tx, ty, tz), 1 - Math.exp(-dt * 3.2));
+    camera.position.copy(cur.current);
+    // the subject sits to the right on wide screens (text on the left), higher up on phones
+    const off = aspect > 1.15 ? new THREE.Vector3(-2.6 * Math.min(1.4, aspect / 1.6), 0, 0) : new THREE.Vector3(0, -1.6, 0);
+    look.current.lerp(off, 1 - Math.exp(-dt * 3));
+    camera.lookAt(look.current);
+    void groups;
+  });
+  return null;
+}
+
+export function CineStage({ cine, shown }: { cine: React.MutableRefObject<Cine>; shown: string[] }) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [scene, setScene] = useState(0);
+  const [cut, setCut] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const pending = useRef<number | null>(null);
+  // cut through black between scenes
+  const onScene = (n: number) => {
+    if (pending.current === null && n === scene) return;
+    pending.current = n;
+    setCut(true);
+    window.setTimeout(() => { setScene(pending.current ?? n); pending.current = null; setCut(false); }, 380);
+  };
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => { if (wrap.current) wrap.current.style.opacity = String(cut ? 0 : 1 - cine.current.dim); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [cut, cine]);
+  return (
+    <div ref={wrap} className="cine-stage" aria-hidden>
+      <Overlay.Provider value={host}>
+        <Canvas dpr={[1, 1.6]} camera={{ position: [0, 3, 18], fov: 38 }} gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}>
+          <color attach="background" args={['#05060b']} />
+          <fog attach="fog" args={['#05060b', 12, 30]} />
+          <CineRig cine={cine} onScene={onScene} />
+          <group visible={scene === 0}><LoopScene /></group>
+          <group visible={scene === 1}><GateScene /></group>
+          <group visible={scene === 2}><GraphScene /></group>
+          <group visible={scene === 3}><SplitScene /></group>
+          <group visible={scene === 4}><ProjectsScene shown={shown} /></group>
+          <Dust />
+          <EffectComposer multisampling={0}>
+            <Bloom intensity={1.35} luminanceThreshold={0.5} luminanceSmoothing={0.3} mipmapBlur />
+            <ChromaticAberration offset={new THREE.Vector2(0.0007, 0.0005)} radialModulation={false} modulationOffset={0} />
+            <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.5} />
+            <Vignette offset={0.25} darkness={0.85} />
+          </EffectComposer>
+        </Canvas>
+      </Overlay.Provider>
+      <div ref={setHost} className="s3-labels" />
+    </div>
+  );
+}
+
+/** Slow drifting specks in front of and behind the subject, for depth. */
+function Dust() {
+  const N = 260;
+  const pts = useMemo(() => {
+    const r = mulberry(3);
+    const a = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { a[i * 3] = (r() - 0.5) * 30; a[i * 3 + 1] = (r() - 0.5) * 16; a[i * 3 + 2] = (r() - 0.5) * 20; }
+    return a;
+  }, []);
+  const ref = useRef<THREE.Points>(null);
+  useFrame((st) => { if (ref.current) { ref.current.rotation.y = st.clock.elapsedTime * 0.01; ref.current.position.y = Math.sin(st.clock.elapsedTime * 0.1) * 0.3; } });
+  return (
+    <points ref={ref}>
+      <bufferGeometry><bufferAttribute attach="attributes-position" args={[pts, 3]} /></bufferGeometry>
+      <pointsMaterial size={0.035} color="#8fb4d8" transparent opacity={0.55} sizeAttenuation depthWrite={false} />
+    </points>
   );
 }
